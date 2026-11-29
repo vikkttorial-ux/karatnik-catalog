@@ -1,0 +1,92 @@
+name: Клиентская витрина — публикация
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/customer-showcase.yml', 'refresh/showcase-client/**', 'refresh/*showcase*', 'refresh/*customer*', 'refresh/*offline*', 'refresh/restore-public-site.py']
+  workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_run:
+    workflows: ['Каталог — публикация']
+    types: [completed]
+    branches: [main]
+permissions:
+  actions: read
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: catalog-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Подготовить обработку публичных фотографий
+        run: python -m pip install 'requests>=2,<3' 'Pillow>=11,<13'
+      - uses: actions/cache/restore@v4
+        with:
+          path: showcase-cache
+          key: customer-photos-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: customer-photos-
+      - name: Восстановить последнюю проверенную публикацию
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python refresh/restore-public-site.py
+      - name: Собрать и проверить клиентскую витрину
+        run: |
+          python -m unittest discover -s refresh -p 'test_offline_showcase.py'
+          node refresh/test-offline-projection.mjs
+          node refresh/showcase-client/test_sw.mjs
+          node refresh/export-customer-data.mjs site showcase-cache/source.json
+          python refresh/build_showcase.py --fixture showcase-cache/source.json --cache showcase-cache/images
+          sha256sum --check staff-source.sha256
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: site
+      - name: Дождаться готовности пакета публикации
+        env:
+          ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import os, time, requests
+          url = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/runs/' + os.environ['GITHUB_RUN_ID'] + '/artifacts'
+          for attempt in range(20):
+              response = requests.get(url, params={'name': os.environ['ARTIFACT_NAME']}, headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json'}, timeout=20)
+              response.raise_for_status()
+              artifacts = [a for a in response.json().get('artifacts', []) if a['name'] == os.environ['ARTIFACT_NAME'] and not a['expired']]
+              if len(artifacts) == 1:
+                  print('Пакет публикации готов. Ожидаем синхронизацию индекса сервиса размещения.')
+                  # The REST artifact index can lead the Results index used by deploy-pages.
+                  # Keep the attempt-specific name and all existing source/privacy checks.
+                  time.sleep(60)
+                  break
+              if len(artifacts) > 1:
+                  raise RuntimeError('Повтор пакета текущей попытки.')
+              time.sleep(3)
+          else:
+              raise RuntimeError('Пакет ещё не доступен для размещения; предыдущая версия сохранена.')
+          PY
+      - name: Опубликовать
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+
+
+      - uses: actions/cache/save@v4
+        with:
+          path: showcase-cache
+          key: customer-photos-${{ github.run_id }}-${{ github.run_attempt }}
