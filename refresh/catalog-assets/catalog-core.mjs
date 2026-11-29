@@ -2,7 +2,7 @@ import {selectionContains} from './selection-core.mjs?v=sale1127';
 import {matchesRetail} from './retail-core.mjs?v=selected1127';
 import {setKey} from './set-core.mjs?v=sets1120';
 // Чистые функции поиска и фильтров: используются страницей и проверками.
-export const FILTER_KEYS = ['selection','tip','size','char2','char3','thickness','lock','marka','proba','cvet','polnpust','kamni','stock','photo','inspired_by','pendant_kind','religion','motif','saint'];
+export const FILTER_KEYS = ['selection','tip','size','char2','char3','thickness','lock','marka','proba','cvet','polnpust','kamni','stock','photo','inspired_by','pendant_kind','religion','motif','saint','stone_types','occasions'];
 export const PHOTO_FILTER_VALUES = ['Без фото','С фото'];
 export const supportsSize = tip => ['Кольцо','Цепь','Браслет','Колье'].includes(tip);
 export const TYPE_ORDER = ['Кольцо','Серьги','Цепь','Браслет','Подвеска','Колье','Пирсинг','Брошь'];
@@ -24,6 +24,13 @@ export function articleSearchAliases(item) {
 export function prepareItems(items) {
   return items.map(item => ({...item,
     _search:normalize([item.art,...articleSearchAliases(item),item.naim,item.vstavka,item.marka,...(item.promotions?.tags||[])].join(' ')),
+    _traitSearch:normalize([item.char2,item.char3,item.lock,
+      ...(Array.isArray(item.stone_types)?item.stone_types:[item.stone_types]),...(Array.isArray(item.occasions)?item.occasions:[item.occasions]),
+      ...(Array.isArray(item.details?.char2)?item.details.char2:[]),...(Array.isArray(item.details?.char3)?item.details.char3:[]),
+      ...(Array.isArray(item.details?.lock)?item.details.lock:[]),...(Array.isArray(item.details?.stone_types)?item.details.stone_types:[]),
+      ...(Array.isArray(item.details?.occasions)?item.details.occasions:[]),item.cvet,COLORS[item.cvet],...(Array.isArray(item.details?.cvet)?item.details.cvet.flatMap(v=>[v,COLORS[v]]):[]),
+      ...([...((Array.isArray(item.stone_types)?item.stone_types:[item.stone_types])),...(Array.isArray(item.details?.stone_types)?item.details.stone_types:[])].some(v=>normalize(v).includes('синт. алмаз')&&normalize(v).includes('выращенный бриллиант'))?['синтетический алмаз','выращенный бриллиант']:[])
+      ].filter(Boolean).join(' ')),
     _art:compact(item.art),
     _codes:(item.codes||[]).map(compact),
     _codeNumbers:(item.codes||[]).map(codeNumber).filter(Boolean)
@@ -43,7 +50,7 @@ export function serializeState(state) {
   return params.toString();
 }
 export function valuesFor(item,key) {
-  if(['char2','char3','thickness','lock','inspired_by','pendant_kind','religion','motif','saint','cvet'].includes(key)) {
+  if(['char2','char3','thickness','lock','inspired_by','pendant_kind','religion','motif','saint','stone_types','occasions','cvet'].includes(key)) {
     const values=item.details?.[key];
     return values?.length?values:[item[key] || EMPTY];
   }
@@ -60,7 +67,7 @@ export function matches(item,state,except='') {
   const query=normalize(state.q);
   const number=codeNumber(query);
   const codeMatch=number ? item._codeNumbers?.includes(number) : item._codes?.some(code=>code.includes(compact(query)));
-  if(query && !item._search.includes(query) && !(compact(query)&&item._art.includes(compact(query))) && !codeMatch) return false;
+  if(query && !item._search.includes(query) && !(number ? false : item._traitSearch?.includes(query)) && !(compact(query)&&item._art.includes(compact(query))) && !codeMatch) return false;
   for(const key of FILTER_KEYS) {
     if(key===except || !state[key] || (key==='size'&&!supportsSize(state.tip))) continue;
     if(!valuesFor(item,key).includes(state[key])) return false;
@@ -131,6 +138,7 @@ export function formatUnitDetails(entry) {
     ...(typeof entry.cvet==='string'&&entry.cvet?{color:COLORS[entry.cvet]||entry.cvet}:{})
   };
 }
+
 
 
 

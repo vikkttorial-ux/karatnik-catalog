@@ -7,8 +7,8 @@ import {validateSets,attachSets,relatedSets,setLink,setKey} from './set-core.mjs
 import {clientSelectionUrl} from './share-core.mjs?v=sale1127';
 import {retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay} from './retail-core.mjs?v=selected1127';
 import {mountPhotoGallery} from './photo-gallery.mjs?v=detail1125';
-import {loadAttributeOverrides,applyAttributeOverrides,appendAttributeLink} from './attribute-client.mjs?v=sync1129';
-import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,facetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=stock-schema1129';
+import {loadAttributeOverrides,applyAttributeOverrides,appendAttributeLink} from './attribute-client.mjs?v=traits1129';
+import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,facetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=traits1129';
 
 import {SELECTIONS,showcase,promotionInfo,defaultPromotionOrder} from './promotion-core.mjs?v=stock1123';
 import {campaignDay,validateCampaign,withCampaign} from './campaign-core.mjs?v=1111-2026';
@@ -29,7 +29,7 @@ fetch('staff-config.json',{cache:'no-store'})
   })
   .catch(()=>{});
 const number=new Intl.NumberFormat('ru-RU');
-const labels={inspired_by:'Под бренд',pendant_kind:'Вид подвески',religion:'Религиозная тема',motif:'Мотив / символ',saint:'Образ / святой',selection:'Подборки',tip:'Вид изделия',char2:'Характеристика 2',char3:'Характеристика 3',lock:'Тип замка',thickness:'Толщина',marka:'Марка',size:'Размеры',proba:'Проба',cvet:'Цвет металла',polnpust:'Полновес / Пустотел',kamni:'Камни',stock:'Склад наличия',photo:'Фото'};
+const labels={inspired_by:'Под бренд',pendant_kind:'Вид подвески',religion:'Религиозная тема',motif:'Мотив / символ',saint:'Образ / святой',stone_types:'Типы вставок',occasions:'Повод',selection:'Подборки',tip:'Вид изделия',char2:'Характеристика 2',char3:'Характеристика 3',lock:'Тип замка',thickness:'Толщина',marka:'Марка',size:'Размеры',proba:'Проба',cvet:'Цвет металла',polnpust:'Полновес / Пустотел',kamni:'Камни',stock:'Склад наличия',photo:'Фото'};
 const swatches={'КР':'#ca9982','Б':'#d5d8dd','Ж':'#d2b35e','2ЦВ':'linear-gradient(90deg,#d5d8dd 50%,#ca9982 50%)','Ч':'#4d4e52','СЗ':'linear-gradient(90deg,#d5d8dd 50%,#d2b35e 50%)'};
 const photoIcon='<svg aria-hidden="true" viewBox="0 0 40 40"><rect x="5" y="7" width="30" height="26" rx="3"/><circle cx="15" cy="16" r="3"/><path d="m6 29 10-9 7 6 5-5 7 7"/></svg>';
 let state=parseState(location.search),items=[],filtered=[],domains={},shown=0,generatedAt='',loading=false,approvedPhotos=new Map();
@@ -240,6 +240,11 @@ function card(item) {
   if(item.art.startsWith('Без артикула · ')) {art.append(el('span','unknown-article','Без артикула'),document.createTextNode(item.art.slice('Без артикула · '.length)));}
   else art.textContent=item.art;
   heading.append(art,el('p','item-title',[item.tip,item.char2].filter(Boolean).join(' · ')));
+  const cardTraits=[];
+  for(const [key,label] of [['stone_types','Типы вставок'],['occasions','Повод']]) {
+    const values=item.details?.[key];if(values?.length)cardTraits.push(`${label}: ${values.join('; ')}`);
+  }
+  if(cardTraits.length)heading.append(el('p','item-title',cardTraits.join(' · ')));
   const tags=el('div','tags');
   const tagValues=[item.proba?{label:labelFor('proba',item.proba),style:item.proba==='585'?'gold':'silver'}:null,
     item.cvet?{label:labelFor('cvet',item.cvet)}:null,item.polnpust?{label:item.polnpust}:null,item.kamni?{label:item.kamni==='Не определено'?'Камни не определены':item.kamni}:null];
@@ -269,7 +274,7 @@ function card(item) {
     const block=el('details','item-description characteristics');
     block.append(el('summary','','Характеристики'));
     const list=el('dl','characteristics-list');
-    const names={cvet:'Цвет золота',char2:['Цепь','Браслет'].includes(item.tip)?'Плетение (характеристика 2)':'Характеристика 2',char3:'Характеристика 3',thickness:item.tip==='Кольцо'?'Ширина шинки':'Толщина (как в таблице)',lock:'Тип замка',inspired_by:'Под бренд',pendant_kind:'Вид подвески',religion:'Религиозная тема',motif:'Мотив / символ',saint:'Образ / святой',main_stone:'Основной камень',stone_color:'Цвет камня',stone_cut:'Огранка',weight:'Вес, г',vstavka:'Вставки',polnpust:'Полновесность'};
+    const names={cvet:'Цвет золота',char2:['Цепь','Браслет'].includes(item.tip)?'Плетение (характеристика 2)':'Характеристика 2',char3:'Характеристика 3',thickness:item.tip==='Кольцо'?'Ширина шинки':'Толщина (как в таблице)',lock:'Тип замка',inspired_by:'Под бренд',pendant_kind:'Вид подвески',religion:'Религиозная тема',motif:'Мотив / символ',saint:'Образ / святой',stone_types:'Типы вставок',occasions:'Повод',main_stone:'Основной камень',stone_color:'Цвет камня',stone_cut:'Огранка',weight:'Вес, г',vstavka:'Вставки',polnpust:'Полновесность'};
     for(const [key,name] of Object.entries(names)) {
       const values=item.details[key];if(!values?.length)continue;
       list.append(el('dt','',name),el('dd','',(key==='cvet'?values.map(v=>COLORS[v]||v):values).join('; ')));
@@ -423,5 +428,6 @@ const backbar=el('div','catalog-backbar'),back=button('','Назад',()=>{const
 function refreshRetailDay(){const day=retailDay();setTimeout(()=>{if(items.length)render();refreshRetailDay();},Math.max(250,Date.parse(day+'T21:00:00Z')-Date.now()+250));}
 refreshRetailDay();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&items.length)render();});
+
 
 
