@@ -1,3 +1,4 @@
+import {photoPosition,photoPositionStyle} from './photo-format.mjs?v=framing1129';
 const CATALOG='https://vikkttorial-ux.github.io/karatnik-catalog/';
 const IMAGE=/^https:\/\/karatnik-product-photos\.workspace-903713\.chatgpt\.site\/api\/images\/[0-9a-f-]{36}$/i;
 export const PHOTO_KINDS=Object.freeze({clean:'Чистый фон',still:'Предметка',body:'На теле',look:'В образе',box:'В коробочке'});
@@ -9,7 +10,7 @@ export function galleryPhotoUrl(value) {
 }
 export function productPhotoEntries(item){
  const values=[{url:item?.photo},...(Array.isArray(item?.photoGallery)?item.photoGallery.map(p=>typeof p==='string'?{url:p}:p):[])],map=new Map();
- for(const p of values){const url=galleryPhotoUrl(p?.url);if(!url)continue;const kind=Object.hasOwn(PHOTO_KINDS,p?.kind)?p.kind:'';if(!map.has(url))map.set(url,{url,kind});else if(kind)map.get(url).kind=kind;}
+ for(const p of values){const url=galleryPhotoUrl(p?.url);if(!url)continue;const kind=Object.hasOwn(PHOTO_KINDS,p?.kind)?p.kind:'';if(!map.has(url))map.set(url,{url,kind,...(photoPosition(p.position)?{position:photoPosition(p.position)}:{})});else{if(kind)map.get(url).kind=kind;if(photoPosition(p.position))map.get(url).position=photoPosition(p.position);}}
  return [...map.values()];
 }
 export function productPhotos(item) {return productPhotoEntries(item).map(p=>p.url);}
@@ -36,7 +37,7 @@ export function mountPhotoGallery(container,img,item,{start=0,onChange=()=>{},vi
     }
     caption=document.createElement('span');caption.className='gallery-current-kind';caption.setAttribute('aria-live','polite');panel.append(caption);container.after(panel);
   }
-  const show=()=>{setZoom(false);const label=PHOTO_KINDS[entries[index].kind]||'';img.src=photos[index];img.alt=`${item.art||'Товар'}, фото ${index+1} из ${photos.length}${label?': '+label:''}`;count.textContent=`${index+1} / ${photos.length}`;if(caption){caption.textContent=label;caption.hidden=!label;}thumbs.forEach((b,n)=>{b.setAttribute('aria-pressed',String(n===index));b.disabled=failed.has(n);});onChange(index);};
+  const show=()=>{setZoom(false);const label=PHOTO_KINDS[entries[index].kind]||'';if(!viewer)img.style.objectPosition=photoPositionStyle(entries[index].position);img.src=photos[index];img.alt=`${item.art||'Товар'}, фото ${index+1} из ${photos.length}${label?': '+label:''}`;count.textContent=`${index+1} / ${photos.length}`;if(caption){caption.textContent=label;caption.hidden=!label;}thumbs.forEach((b,n)=>{b.setAttribute('aria-pressed',String(n===index));b.disabled=failed.has(n);});onChange(index);};
   const go=step=>{for(let n=0;n<photos.length;n++){index=(index+step+photos.length)%photos.length;if(!failed.has(index)){show();return;}}};
   const backward=e=>{e.preventDefault();e.stopPropagation();go(-1);},forward=e=>{e.preventDefault();e.stopPropagation();go(1);};prev.addEventListener('click',backward);next.addEventListener('click',forward);
   const key=e=>{if(e.key==='ArrowLeft')backward(e);if(e.key==='ArrowRight')forward(e);};container.addEventListener('keydown',key);

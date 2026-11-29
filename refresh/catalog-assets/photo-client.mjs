@@ -1,6 +1,6 @@
 import {labelModelKey} from './live-labels-client.mjs?v=sync1129';
 import {editorUrl} from './navigation-context.mjs?v=nav1125';
-import {galleryPhotoUrl} from './photo-gallery.mjs?v=gallery-1119';
+import {galleryPhotoUrl} from './photo-gallery.mjs?v=framing1129';
 export const PHOTO_PORTAL = 'https://karatnik-product-photos.workspace-903713.chatgpt.site';
 const MANIFEST_URL = `${PHOTO_PORTAL}/api/public/photos`;
 const APPROVED_IMAGE = /^https:\/\/karatnik-product-photos\.workspace-903713\.chatgpt\.site\/api\/images\/[0-9a-f-]{36}$/i;

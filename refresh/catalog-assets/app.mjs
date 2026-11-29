@@ -1,3 +1,4 @@
+import {sizeLabel} from './photo-format.mjs?v=framing1129';
 async function loadConfirmedSets(){const r=await fetch('https://karatnik-product-photos.workspace-903713.chatgpt.site/api/public/sets',{cache:'no-store',mode:'cors',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Комплекты обновляются');return validateSets(await r.json());}
 import {loadLivePromotions} from './live-labels-client.mjs?v=sync1128';
 import {restoreCatalogLocation,rememberCatalogReturn,editorUrl} from './navigation-context.mjs?v=nav1125';
@@ -7,13 +8,13 @@ import {decodeSelection,selectionContains} from './selection-core.mjs?v=sale1127
 import {validateSets,attachSets,relatedSets,setLink,setKey} from './set-core.mjs?v=inline1129';
 import {clientSelectionUrl} from './share-core.mjs?v=sale1127';
 import {retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay} from './retail-core.mjs?v=selected1127';
-import {mountPhotoGallery} from './photo-gallery.mjs?v=detail1125';
+import {mountPhotoGallery} from './photo-gallery.mjs?v=framing1129';
 import {loadAttributeOverrides,applyAttributeOverrides,appendAttributeLink} from './attribute-client.mjs?v=traits1129';
 import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,facetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=traits1129';
 
 import {SELECTIONS,showcase,promotionInfo,defaultPromotionOrder} from './promotion-core.mjs?v=stock1123';
 import {campaignDay,validateCampaign,withCampaign} from './campaign-core.mjs?v=1111-2026';
-import {appendPhotoUploadLink,loadApprovedPhotos,photoPair} from './photo-client.mjs?v=sync1129';
+import {appendPhotoUploadLink,loadApprovedPhotos,photoPair} from './photo-client.mjs?v=framing1129';
 const $=id=>document.getElementById(id);
 const clientView=new URLSearchParams(location.search).get('client')==='1';
 document.documentElement.classList.toggle('client-view',clientView);
@@ -43,7 +44,7 @@ function button(className,text,handler) {const node=el('button',className,text);
 function positionWord(n) {const x=n%100,y=n%10;return x>=11&&x<=14?'позиций':y===1?'позиция':y>=2&&y<=4?'позиции':'позиций';}
 function filterLabel(key) {if(key==='char2'&&state.tip==='Серьги')return 'Вид серёг (характеристика 2)';return key==='thickness'&&state.tip==='Кольцо'?'Ширина шинки':labels[key];}
 function isSale50Day(now=new Date()) {const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now),day=Object.fromEntries(parts.filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));const date=`${day.year}-${day.month}-${day.day}`;return date>='2026-11-27'&&date<='2026-11-29';}
-function labelFor(key,value) {
+function labelFor(key,value) {if(key==='size')return sizeLabel(value);
   if(key==='set')return 'Комплект '+value;
   if(key==='model')return 'Модель: '+value.split('|')[0];
   if(key==='selection'&&value==='Вернулись в наличие')return 'Снова в наличии';
@@ -264,7 +265,7 @@ function card(item) {
   if(item.campaign){const end=item.campaign.ends_on.split('-').reverse().join('.');body.append(el('p','campaign-detail',`Скидка от ПРЦ: ${item.campaign.discount_percent}%. По ${end} включительно. Обычные 20% не суммируются.`));}
   if(item.promotions?.expected_date)body.append(el('p','insertion','Ожидается: '+item.promotions.expected_date));
   else if(item.promotions?.tags.includes('Скоро в продаже'))body.append(el('p','insertion','Дата поступления уточняется'));
-  if(item.promotions?.replenished_sizes?.length)body.append(el('p','insertion','Пополнили размеры: '+item.promotions.replenished_sizes.join(', ')));
+  if(item.promotions?.replenished_sizes?.length)body.append(el('p','insertion','Пополнили размеры: '+item.promotions.replenished_sizes.map(sizeLabel).join(', ')));
   if(!item.units)body.append(el('p','insertion','Ещё не в наличии'));
   if(item.marka) body.append(el('p','insertion',item.marka));
   appendSetLinks(body,item);
@@ -292,7 +293,7 @@ function card(item) {
   const sizes=el('div','sizes-block'),sizeTitle=el('div','sizes-heading');
   sizeTitle.append(el('span','',['Цепь','Браслет','Колье'].includes(item.tip)?'Размер / длина':'Размеры'),el('span','unit-total',`${item.units} шт.`));sizes.append(sizeTitle);
   const sizeList=el('div','size-list');
-  for(const size of item.sizes) sizeList.append(el('span','size-badge'+(state.size===size.s?' selected':''),`${size.s} · ${size.q}`));
+  for(const size of item.sizes) sizeList.append(el('span','size-badge'+(state.size===size.s?' selected':''),`${sizeLabel(size.s)} · ${size.q}`));
   if(!item.sizes.length) sizeList.append(el('p','no-sizes','Не указаны'));
   sizes.append(sizeList);body.append(sizes);
   if(!clientView&&item.stock_codes) {
@@ -306,7 +307,7 @@ function card(item) {
         const code=el('span','unit-code',display);code.title=entry.code||'Код неизвестен';
         const facts=formatUnitDetails(entry),values=el('span','unit-code-values');
         const payable=discountedRubles(entry,item);if(payable!==null)values.append(el('span','unit-code-payable',rubles(payable)+' · −'+retailPercent(item,new Date(),entry)+'%'));
-        values.append(el('span','unit-code-grams',facts.grams),el('span','unit-code-prc',facts.prc),el('span','unit-code-size',facts.size));
+        values.append(el('span','unit-code-grams',facts.grams),el('span','unit-code-prc',facts.prc),el('span','unit-code-size',facts.size.replace(/^Размер (.+)$/,(_,s)=>'Размер '+sizeLabel(s))));
         if(facts.color)values.append(el('span','unit-code-color',facts.color));
         row.append(code,values);list.append(row);
       }
