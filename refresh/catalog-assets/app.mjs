@@ -1,9 +1,10 @@
+async function loadConfirmedSets(){const r=await fetch('https://karatnik-product-photos.workspace-903713.chatgpt.site/api/public/sets',{cache:'no-store',mode:'cors',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Комплекты обновляются');return validateSets(await r.json());}
 import {loadLivePromotions} from './live-labels-client.mjs?v=sync1128';
 import {restoreCatalogLocation,rememberCatalogReturn,editorUrl} from './navigation-context.mjs?v=nav1125';
 const returningCatalog=restoreCatalogLocation();
 import {createSelectionEditor} from './selection-ui.mjs?v=sale1127';
 import {decodeSelection,selectionContains} from './selection-core.mjs?v=sale1127';
-import {validateSets,attachSets,relatedSets,setLink,setKey} from './set-core.mjs?v=sets1120';
+import {validateSets,attachSets,relatedSets,setLink,setKey} from './set-core.mjs?v=inline1129';
 import {clientSelectionUrl} from './share-core.mjs?v=sale1127';
 import {retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay} from './retail-core.mjs?v=selected1127';
 import {mountPhotoGallery} from './photo-gallery.mjs?v=detail1125';
@@ -334,7 +335,7 @@ async function load() {
     const response=await fetch('./data.json',{cache:'no-cache'});
     if(!response.ok) throw new Error('Не удалось прочитать данные');
     const data=validateData(await response.json());
-    const setResponse=await fetch('./sets.json',{cache:'no-cache'});if(!setResponse.ok)throw Error('Комплекты недоступны');setsManifest=validateSets(await setResponse.json());
+    const setResponse=await fetch('./sets.json',{cache:'no-cache'});if(!setResponse.ok)throw Error('Комплекты недоступны');setsManifest=validateSets(await setResponse.json());try{setsManifest=await loadConfirmedSets();}catch{/* The last published confirmed source remains available. */}
     const promoResponse=await fetch('./promotions.json',{cache:'no-cache'});if(!promoResponse.ok)throw Error('Подборки недоступны');let promotions=await promoResponse.json();try{promotions=await loadLivePromotions(data,promotions);}catch(e){const warning=el('p','no-sizes',e.message);$('results').prepend(warning);}
     const campaignResponse=await fetch('./campaign-1111.json',{cache:'no-store'});if(!campaignResponse.ok)throw Error('Условия акции недоступны');campaignManifest=validateCampaign(await campaignResponse.json());lastCampaignDay=campaignDay();
     let attributeOverrides=new Map();try{attributeOverrides=await loadAttributeOverrides();}catch(e){const warning=el('p','no-sizes',e.message);$('results').prepend(warning);}
@@ -431,3 +432,5 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&items.len
 
 
 
+
+window.addEventListener('karatnik:catalog-updated',async()=>{if(!items.length)return;const pos=window.scrollY;try{const results=await Promise.allSettled([loadAttributeOverrides(),loadConfirmedSets()]);if(results[0].status==='fulfilled')items=items.map(p=>applyAttributeOverrides(p,results[0].value));if(results[1].status==='fulfilled')setsManifest=results[1].value;items=prepareItems(attachSets(items,setsManifest));domains=Object.fromEntries(FILTER_KEYS.map(key=>[key,sortedDomain(key)]));render();requestAnimationFrame(()=>window.scrollTo({top:pos,behavior:'instant'}));console.info('Карточки обновлены');}catch{console.info('Повторите обновление карточек позже');}});

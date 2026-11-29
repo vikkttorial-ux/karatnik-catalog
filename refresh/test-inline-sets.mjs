@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {validateSets,attachSets,relatedSets,setKey,setLink} from './catalog-assets/set-core.mjs';
+const ring={art:'Т10061Д623',marka:'Каратов',units:1},earrings={art:'Т10062Г890',marka:'Каратов',units:1},otherBrand={...earrings,marka:'Другая марка'};
+const sets=validateSets({version:1,sets:[{id:'SET-0001',members:[{art:' Т10061 Д623 ',brand:'Каратов'},{art:'т10062г890',brand:'Каратов'}]}]});
+const items=attachSets([ring,earrings,otherBrand],sets);
+assert.deepEqual(items[0].setIds,['SET-0001']);assert.deepEqual(items[1].setIds,['SET-0001']);assert.deepEqual(items[2].setIds,[]);
+assert.equal(relatedSets(ring,sets,items)[0].members[0].art,earrings.art);
+assert.equal(relatedSets(earrings,sets,items)[0].members[0].art,ring.art);
+assert.equal(new URL(setLink('https://vikkttorial-ux.github.io/karatnik-catalog/',{member:ring})).searchParams.get('model'),setKey(ring),'Existing exact model links remain compatible');
+assert.throws(()=>validateSets({version:1,sets:[{id:'unsafe\nID',members:sets.sets[0].members}]}));
+const current=validateSets(JSON.parse(fs.readFileSync('site/sets.json','utf8')));assert.ok(Array.isArray(current.sets));
+assert.match(fs.readFileSync('site/index.html','utf8'),/inline-editor\.mjs\?v=inline1129/);
+assert.match(fs.readFileSync('site/smart-search.html','utf8'),/inline-editor\.mjs\?v=inline1129/);
+console.log('Inline catalog: mutual canonical set links, brand boundaries, stable old links, safe IDs and both page entries passed.');

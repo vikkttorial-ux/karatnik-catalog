@@ -1,3 +1,5 @@
+import {labelModelKey} from './live-labels-client.mjs?v=sync1129';
+const identity=p=>labelModelKey(p.art,p.marka||p.brand);
 export const setKey=p=>String(p.art||'').replace(/\s/g,'')+'|'+String(p.marka||p.brand||'').replace(/\s/g,'').toLocaleLowerCase('ru');
 export function validateSets(data){
  if(data?.version!==1||!Array.isArray(data.sets))throw Error('Неверный справочник комплектов');
@@ -14,13 +16,13 @@ export function validateSets(data){
 }
 export function attachSets(items,data){
  const memberships=new Map();
- for(const group of data.sets)for(const member of group.members){const key=setKey(member);if(!memberships.has(key))memberships.set(key,[]);memberships.get(key).push(group.id);}
- return items.map(item=>({...item,setIds:memberships.get(setKey(item))||[]}));
+ for(const group of data.sets)for(const member of group.members){const key=identity(member);if(!memberships.has(key))memberships.set(key,[]);memberships.get(key).push(group.id);}
+ return items.map(item=>({...item,setIds:memberships.get(identity(item))||[]}));
 }
 export function relatedSets(item,data,items){
- const byKey=new Map(items.map(p=>[setKey(p),p])),own=setKey(item);
- return data.sets.filter(group=>group.members.some(p=>setKey(p)===own)).map(group=>({
-  id:group.id,members:group.members.filter(p=>setKey(p)!==own).map(p=>byKey.get(setKey(p))||{...p,marka:p.brand,units:0,stocks:{},sizes:[]})
+ const byKey=new Map(items.map(p=>[identity(p),p])),own=identity(item);
+ return data.sets.filter(group=>group.members.some(p=>identity(p)===own)).map(group=>({
+  id:group.id,members:group.members.filter(p=>identity(p)!==own).map(p=>byKey.get(identity(p))||{...p,marka:p.brand,units:0,stocks:{},sizes:[]})
  }));
 }
 export function setLink(base,{member,id,client=false}={}){

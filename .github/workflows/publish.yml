@@ -43,6 +43,7 @@ jobs:
           node refresh/test-campaign.mjs
           node refresh/test-catalog-load.mjs
           node refresh/test-traits.mjs
+          node refresh/test-inline-sets.mjs
       - name: Обновить поиск по фотографиям
         run: |
           python refresh/build-visual-index.py --site site --work refresh-cache/visual --output refresh-cache/visual/latest-index.json
