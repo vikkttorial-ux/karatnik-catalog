@@ -8,14 +8,14 @@ CONFIG=json.loads((HERE/'catalog-config.json').read_text(encoding='utf8'))
 def source(*entries):
  header=list(CONFIG['headers'].values());rows=[header]
  for n,entry in enumerate(entries):
-  values={'art':'QA-001','code':'ЮР-000'+str(n),'tip':'Кольцо','proba':'585','size':'17','stock':'Ленинградка','naim':'Кольцо','weight':'1,23'}
+  values={'marka':'Тестовый бренд','art':'QA-001','code':'ЮР-000'+str(n),'tip':'Кольцо','proba':'585','size':'17','stock':'Ленинградка','naim':'Кольцо','weight':'1,23'}
   values.update(entry);rows.append([values.get(k,'') for k in CONFIG['headers']])
  return rows
 class UnitFactsTests(unittest.TestCase):
  def test_unit_identity_and_exact_prc(self):
   data,report=catalog.analyze(source({'code':'ЮР-1','prc':'10 000,50'},{'code':'ЮР-2','stock':'Гостиный двор','size':'18','weight':'2.34','prc':'20000'}),CONFIG)
   entries={u['code']:(stock,u) for stock,units in data['items'][0]['stock_codes'].items() for u in units}
-  self.assertEqual(entries['ЮР-1'],('Ленинградская 33',{'code':'ЮР-1','size':'17','grams':1.23,'prc':10000.5}))
+  self.assertEqual(entries['ЮР-1'],('Ленинградская 33',{'code':'ЮР-1','size':'17','grams':1.23,'prc':10000.5,'assay':'585'}))
   self.assertEqual(entries['ЮР-2'][1]['grams'],2.34)
   catalog.validate_catalog(data,report['inventory_rows'])
  def test_no_substitute_for_missing_prc(self):
