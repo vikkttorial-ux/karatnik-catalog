@@ -1,0 +1,1 @@
+{"name":"karatnik-customer-showcase","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node test_sw.mjs"},"dependencies":{"react":"19.2.6","react-dom":"19.2.6"},"devDependencies":{"vite":"8.0.13","@vitejs/plugin-react":"6.0.2","typescript":"5.9.3"}}

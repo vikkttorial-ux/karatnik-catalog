@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths: [catalog-bundle.zip, .github/workflows/publish.yml, '.refresh/request.json', 'refresh/**']
   workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
 permissions:
   actions: read
   contents: read
@@ -58,6 +60,12 @@ jobs:
           validate_catalog(data, sum(item['units'] for item in data['items']))
           scan_site('site')
           PY
+      - name: Подготовить автономную витрину покупателей
+        run: |
+          node refresh/test-offline-projection.mjs
+          node refresh/showcase-client/test_sw.mjs
+          node refresh/export-customer-data.mjs site refresh-cache/showcase-source.json
+          python refresh/build_showcase.py --fixture refresh-cache/showcase-source.json
       - name: Подготовить новую версию отчёта
         run: python refresh/run.py --stage
       - uses: actions/configure-pages@v5

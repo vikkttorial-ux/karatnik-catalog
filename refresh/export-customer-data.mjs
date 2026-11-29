@@ -1,0 +1,17 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+const root=process.argv[2]||'site',destination=process.argv[3]||'refresh-cache/showcase-source.json';
+const projectionPath=process.env.SHOWCASE_PROJECTION_MODULE?pathToFileURL(path.resolve(process.env.SHOWCASE_PROJECTION_MODULE)).href:new URL('./public-showcase-projection.mjs',import.meta.url).href;
+const {projectShowcase}=await import(projectionPath);
+const read=async name=>JSON.parse(await fs.readFile(path.join(root,name),'utf8'));
+const source=await read('data.json');let photos;try{photos=await read('approved-photos.json');}catch(e){if(e.code!=='ENOENT')throw e;photos={items:[]};}
+const extras={};for(const key of ['promotions','sets'])try{extras[key]=await read(key+'.json');}catch{}
+let live;
+if(process.env.SHOWCASE_PUBLIC_FIXTURE)live=JSON.parse(await fs.readFile(process.env.SHOWCASE_PUBLIC_FIXTURE,'utf8'));
+else{for(let attempt=0;attempt<3;attempt++){try{const r=await fetch('https://karatnik-product-photos.workspace-903713.chatgpt.site/api/showcase',{signal:AbortSignal.timeout(120000)});if(!r.ok)throw Error('Public metadata unavailable');live=await r.json();if(!Array.isArray(live.products)||!live.products.length)throw Error('Empty public metadata');break;}catch(e){if(attempt===2)throw e;}}}
+const projected=await projectShowcase(source,photos,new Date(),extras),byId=new Map(live.products.map(p=>[p.id,p]));
+for(const p of projected.products){const metadata=byId.get(p.id);if(!metadata)continue;for(const key of ['photos','photoKinds','photoPositions','attributes','facets','title','related'])if(Object.hasOwn(metadata,key))p[key]=metadata[key];for(const v of p.variants){const current=metadata.variants.find(unit=>unit.id===v.id);if(current?.copy)v.copy=current.copy;}}
+if(projected.generatedAt!==source.generated_at)throw Error('Customer and staff inventory versions differ');
+await fs.mkdir(path.dirname(destination),{recursive:true});await fs.writeFile(destination,JSON.stringify(projected));
+console.log(JSON.stringify({models:projected.products.length,units:projected.products.reduce((n,p)=>n+p.variants.length,0),generatedAt:projected.generatedAt,source:'same publication as staff catalog'}));

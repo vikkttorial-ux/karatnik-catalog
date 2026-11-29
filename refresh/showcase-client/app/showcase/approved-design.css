@@ -1,0 +1,55 @@
+/* Approved Karatnik design. Append after the existing showcase stylesheet. */
+.showcase-page{--sc-wine:#591c20;--sc-gold:#b28b56;--sc-paper:#fcfaf7;--sc-ink:#302a28;--sc-line:#e4dcd5}
+.showcase-page>.sc-announcement,.showcase-page>.sc-hero{display:none}
+.showcase-page>.sc-header{height:54px;max-width:none;padding:0 max(20px,calc((100vw - 1344px)/2));background:var(--sc-wine);border:0;gap:20px}
+.sc-header .sc-brand,.sc-header .sc-header-actions button,.sc-header .sc-top-nav button{color:#dbc79f!important}
+.sc-header .sc-brand img{width:29px;height:36px}
+.sc-header .sc-brand>span{font-size:20px}
+.sc-header .sc-top-nav{gap:22px}
+.sc-header .sc-header-actions{gap:16px}
+.showcase-page .sc-catalog{padding:12px 32px 48px}
+.showcase-page .sc-catalog-heading{margin-bottom:8px;align-items:center}
+.sc-catalog-heading .sc-eyebrow{display:none}
+.showcase-page .sc-catalog-heading h2{font-size:28px;margin:0}
+.showcase-page .sc-categories{gap:8px;border:0;padding:0}
+.showcase-page .sc-categories button{border:1px solid var(--sc-line);border-radius:24px;padding:6px 15px;font-size:14px;background:transparent;color:var(--sc-ink)}
+.showcase-page .sc-categories button.active{background:var(--sc-wine);border-color:var(--sc-wine);color:white}
+.showcase-page .sc-search-row{padding:8px 0 12px;gap:10px}
+.showcase-page .sc-search{border-radius:8px;height:40px}
+.showcase-page .sc-filter-toggle{min-height:40px;padding:7px 14px}
+.showcase-page .sc-primary,.showcase-page .sc-secondary{border-radius:7px}
+.showcase-page .sc-grid{gap:20px}
+.showcase-page .sc-card{border:1px solid var(--sc-line);border-radius:12px;background:white;overflow:hidden;transition:box-shadow .2s,border-color .2s}
+.showcase-page .sc-card:hover{border-color:#c9ac91;box-shadow:0 8px 24px #47292012}
+.showcase-page .sc-card-copy{padding:14px}
+.showcase-page .sc-title{font-size:20px!important}
+.showcase-page .sc-card-material,.showcase-page .sc-card-bottom>span{font-size:14px}
+.showcase-page .sc-card-open{width:auto;min-width:94px;height:36px;border:1px solid var(--sc-wine);border-radius:6px;background:var(--sc-wine);color:white;padding:6px 12px}
+.showcase-page .sc-card-open svg{display:none}
+.showcase-page .sc-card-open:after{content:'Подробнее';font-size:14px}
+.showcase-page .sc-card-open:hover,.showcase-page .sc-primary:hover{background:#792d31}
+.showcase-page .sc-text-link{color:var(--sc-wine);text-decoration-thickness:1px;text-underline-offset:5px}
+.showcase-page .sc-text-link:hover{color:#8e3b35}
+.showcase-page .sc-sale-collection:empty{display:none}
+.showcase-page .sc-sale-collection>button{padding:4px 12px;margin:0 0 6px;min-height:0}
+@media(max-width:900px){.showcase-page>.sc-header{padding:0 18px}.sc-header .sc-top-nav{display:none}.sc-header .sc-header-actions{margin-left:auto}.showcase-page .sc-catalog{padding:10px 18px 40px}.showcase-page .sc-grid{gap:14px}}
+@media(max-width:600px){.showcase-page>.sc-header{height:48px;flex-direction:row;flex-wrap:nowrap}.sc-header .sc-brand>span{font-size:17px}.sc-header .sc-brand img{width:24px;height:30px}.sc-header .sc-choice-label{display:none}.showcase-page .sc-catalog{padding:8px 12px 32px}.showcase-page .sc-catalog-heading h2{font-size:23px}.showcase-page .sc-search-row{flex-wrap:nowrap;display:flex;padding:6px 0 8px}.showcase-page .sc-search{height:38px}.showcase-page .sc-filter-toggle{min-height:38px;font-size:14px!important}.showcase-page .sc-sort{display:none}.showcase-page .sc-categories button{padding:5px 12px}.showcase-page .sc-card-copy{padding:10px}.showcase-page .sc-title{font-size:18px!important}.showcase-page .sc-card-bottom{flex-wrap:wrap}.showcase-page .sc-card-open{width:100%}}
+@media(prefers-reduced-motion:reduce){.showcase-page *{transition:none!important;animation:none!important}}
+
+
+.showcase-page .sc-card-open:after{content:none}
+.sc-header .sc-brand img{filter:brightness(0) saturate(100%) invert(88%) sepia(15%) saturate(590%) hue-rotate(350deg) brightness(94%) contrast(88%)}
+/* Keep the default controls above the grid within a quarter of the viewport.
+   Expanded filters remain reachable by scrolling this keyboard-focusable region. */
+.showcase-page .sc-catalog-controls{max-height:calc(25svh - 66px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 4px 0 0}
+.showcase-page .sc-sort{display:flex}
+@media(max-width:600px){.showcase-page .sc-catalog-controls{max-height:calc(25svh - 56px)}.showcase-page .sc-sort{flex:none;width:40px;overflow:hidden}.showcase-page .sc-sort select{width:40px;max-width:40px;padding:8px;color:transparent;cursor:pointer}.showcase-page .sc-sort select:focus{color:var(--sc-ink);width:auto;max-width:190px}.showcase-page .sc-sort:focus-within{width:auto}}
+/* Approved photo framing: one square per card, filled edge to edge.
+   Full original remains available in the product detail gallery. */
+.showcase-page .sc-grid{grid-auto-rows:1fr}
+.showcase-page .sc-card-visual{aspect-ratio:1 / 1;flex:none}
+.showcase-page .sc-photo>img{padding:0;object-fit:cover;object-position:50% 55%;mix-blend-mode:normal}
+.showcase-page .sc-photo:hover>img{transform:none}
+.showcase-page .sc-card-brand{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.showcase-page .sc-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;height:2.5em;min-height:2.5em}
+.showcase-page .sc-card-material{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;height:3em;min-height:3em}
