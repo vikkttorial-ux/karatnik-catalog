@@ -102,15 +102,18 @@ export function validateData(data) {
   if(!data || !Array.isArray(data.items) || !Number.isFinite(Date.parse(data.generated_at))) throw new Error('Некорректный файл каталога');
   const seen=new Set();
   for(const item of data.items) {
-    if(!item || typeof item.art!=='string' || !item.art || seen.has(item.art) || !Array.isArray(item.sizes) || !item.stocks || typeof item.stocks!=='object' || Array.isArray(item.stocks) || !Number.isInteger(item.units) || item.units<1) throw new Error('Некорректная карточка');
-    seen.add(item.art);
+    if(!item || typeof item.art!=='string' || !item.art.trim() || !Array.isArray(item.sizes) || !item.stocks || typeof item.stocks!=='object' || Array.isArray(item.stocks) || !Number.isInteger(item.units) || item.units<1) throw new Error('Некорректная карточка');
     for(const field of ['tip','char2','proba','cvet','polnpust','kamni','marka','vstavka','naim','photo']) if(typeof item[field]!=='string') throw new Error('Некорректные характеристики');
+    const modelKey=JSON.stringify([normalize(item.art).replace(/\s/g,''),normalize(item.marka).replace(/\s/g,'')]);
+    if(seen.has(modelKey)) throw new Error('Повтор модели по артикулу и бренду');
+    seen.add(modelKey);
     if(Object.values(item.stocks).some(q=>!Number.isInteger(q)||q<1) || Object.values(item.stocks).reduce((a,b)=>a+b,0)!==item.units) throw new Error('Некорректные остатки');
     if(item.stock_codes!==undefined) {
       if(!item.stock_codes||typeof item.stock_codes!=='object'||Array.isArray(item.stock_codes)||Object.keys(item.stock_codes).length!==Object.keys(item.stocks).length||Object.keys(item.stock_codes).some(stock=>!Object.hasOwn(item.stocks,stock))) throw new Error('Склады в кодах единиц не совпадают с остатками');
       for(const [stock,entries] of Object.entries(item.stock_codes)) {
-        if(!Array.isArray(entries)||entries.length!==item.stocks[stock]) throw new Error('Число кодов единиц не совпадает с остатком по складу');
-        if(entries.some(entry=>!entry||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).some(key=>!['code','size','grams','prc','cvet'].includes(key))||typeof entry.code!=='string'||typeof entry.size!=='string'||(entry.cvet!==undefined&&typeof entry.cvet!=='string')||['grams','prc'].some(key=>entry[key]!==undefined&&(typeof entry[key]!=='number'||!Number.isFinite(entry[key])||entry[key]<0||(key==='grams'&&entry[key]===0))))) throw new Error('Неверная запись кода единицы');
+        if(!Array.isArray(entries)) throw new Error('Некорректные коды единиц');
+        if(entries.some(entry=>!entry||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).some(key=>!['code','size','grams','prc','cvet','quantity','assay','inserts_raw'].includes(key))||typeof entry.code!=='string'||typeof entry.size!=='string'||(entry.cvet!==undefined&&typeof entry.cvet!=='string')||(entry.quantity!==undefined&&(!Number.isInteger(entry.quantity)||entry.quantity<1))||(entry.assay!==undefined&&(typeof entry.assay!=='string'||!/^\d{3,4}$/.test(entry.assay)))||(entry.inserts_raw!==undefined&&(typeof entry.inserts_raw!=='string'||entry.inserts_raw.length>8000))||['grams','prc'].some(key=>entry[key]!==undefined&&(typeof entry[key]!=='number'||!Number.isFinite(entry[key])||entry[key]<0||(key==='grams'&&entry[key]===0))))) throw new Error('Неверная запись кода единицы');
+        if(entries.reduce((sum,entry)=>sum+(entry.quantity??1),0)!==item.stocks[stock]) throw new Error('Число кодов единиц не совпадает с остатком по складу');
       }
     }
     if(item.sizes.some(s=>typeof s.s!=='string'||!Number.isInteger(s.q)||s.q<1)) throw new Error('Некорректные размеры');
