@@ -1,3 +1,4 @@
+import {loadLivePromotions} from './live-labels-client.mjs?v=sync1128';
 import {restoreCatalogLocation,rememberCatalogReturn,editorUrl} from './navigation-context.mjs?v=nav1125';
 const returningCatalog=restoreCatalogLocation();
 import {createSelectionEditor} from './selection-ui.mjs?v=sale1127';
@@ -6,12 +7,12 @@ import {validateSets,attachSets,relatedSets,setLink,setKey} from './set-core.mjs
 import {clientSelectionUrl} from './share-core.mjs?v=sale1127';
 import {retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay} from './retail-core.mjs?v=selected1127';
 import {mountPhotoGallery} from './photo-gallery.mjs?v=detail1125';
-import {loadAttributeOverrides,applyAttributeOverrides,appendAttributeLink} from './attribute-client.mjs?v=nav1125';
+import {loadAttributeOverrides,applyAttributeOverrides,appendAttributeLink} from './attribute-client.mjs?v=sync1129';
 import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,facetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=sale1127';
 
 import {SELECTIONS,showcase,promotionInfo,defaultPromotionOrder} from './promotion-core.mjs?v=stock1123';
 import {campaignDay,validateCampaign,withCampaign} from './campaign-core.mjs?v=1111-2026';
-import {appendPhotoUploadLink,loadApprovedPhotos,photoPair} from './photo-client.mjs?v=nav1125';
+import {appendPhotoUploadLink,loadApprovedPhotos,photoPair} from './photo-client.mjs?v=sync1129';
 const $=id=>document.getElementById(id);
 const clientView=new URLSearchParams(location.search).get('client')==='1';
 document.documentElement.classList.toggle('client-view',clientView);
@@ -329,10 +330,10 @@ async function load() {
     if(!response.ok) throw new Error('Не удалось прочитать данные');
     const data=validateData(await response.json());
     const setResponse=await fetch('./sets.json',{cache:'no-cache'});if(!setResponse.ok)throw Error('Комплекты недоступны');setsManifest=validateSets(await setResponse.json());
-    const promoResponse=await fetch('./promotions.json',{cache:'no-cache'});if(!promoResponse.ok)throw Error('Подборки недоступны');const promotions=await promoResponse.json();
+    const promoResponse=await fetch('./promotions.json',{cache:'no-cache'});if(!promoResponse.ok)throw Error('Подборки недоступны');let promotions=await promoResponse.json();try{promotions=await loadLivePromotions(data,promotions);}catch(e){const warning=el('p','no-sizes',e.message);$('results').prepend(warning);}
     const campaignResponse=await fetch('./campaign-1111.json',{cache:'no-store'});if(!campaignResponse.ok)throw Error('Условия акции недоступны');campaignManifest=validateCampaign(await campaignResponse.json());lastCampaignDay=campaignDay();
     let attributeOverrides=new Map();try{attributeOverrides=await loadAttributeOverrides();}catch(e){const warning=el('p','no-sizes',e.message);$('results').prepend(warning);}
-    generatedAt=data.generated_at;approvedPhotos=await loadApprovedPhotos();items=prepareItems(showcase(data,promotions).items.map(source=>{const p=applyAttributeOverrides(source,attributeOverrides);const approved=approvedPhotos.get(photoPair(p.art,p.marka));return withCampaign({...p,...(approved?{photo:approved.url,photoFallback:p.photo,photoSource:'approved',photoGallery:approved.photos||[]}:{}),promotions:promotionInfo(p,promotions)},campaignManifest);}));
+    generatedAt=data.generated_at;approvedPhotos=await loadApprovedPhotos();items=prepareItems(showcase(data,promotions).items.map(source=>{const p=applyAttributeOverrides(source,attributeOverrides);const photoCandidate=approvedPhotos.get(photoPair(p.art,p.marka));const approved=photoCandidate&&(!p.photoVersionAt||!photoCandidate.updatedAt||Date.parse(photoCandidate.updatedAt)>Date.parse(p.photoVersionAt))?photoCandidate:null;return withCampaign({...p,...(approved?{photo:approved.url,photoFallback:p.photo,photoSource:'approved',photoGallery:[...(approved.photos||[]),...(p.photoGallery||[])]}:{}),promotions:promotionInfo(p,promotions)},campaignManifest);}));
     items=prepareItems(attachSets(items,setsManifest));domains=Object.fromEntries(FILTER_KEYS.map(key=>[key,sortedDomain(key)]));
     $('search').value=state.q;updateFreshness();render();if(returningCatalog){while(shown<Math.min(returningCatalog.shown,filtered.length))appendCards();requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:returningCatalog.scrollY,behavior:'instant'})));}void refreshApprovedPhotos();
     $('search').disabled=false;$('open-filters').disabled=false;$('share-selection').disabled=false;
@@ -379,7 +380,7 @@ async function refreshApprovedPhotos(){
  if(photoRefreshBusy)return;photoRefreshBusy=true;
  try{const fresh=await loadApprovedPhotos({live:true});if(!fresh.size)return;
   const signature=map=>JSON.stringify([...map.values()].map(p=>[p.key,p.url,p.photos]));if(signature(fresh)===signature(approvedPhotos))return;
-  approvedPhotos=fresh;items=prepareItems(items.map(p=>{const approved=fresh.get(photoPair(p.art,p.marka));return approved?{...p,photo:approved.url,photoFallback:p.photoFallback||p.photo,photoSource:'approved',photoGallery:approved.photos||[]}:p;}));
+  approvedPhotos=fresh;items=prepareItems(items.map(p=>{const approved=fresh.get(photoPair(p.art,p.marka));return approved?{...p,photo:approved.url,photoFallback:p.photoFallback||p.photo,photoSource:'approved',photoGallery:[...(approved.photos||[]),...(p.photoGallery||[])]}:p;}));
   items=prepareItems(attachSets(items,setsManifest));domains=Object.fromEntries(FILTER_KEYS.map(key=>[key,sortedDomain(key)]));const oldShown=shown,oldY=window.scrollY;render();while(shown<Math.min(oldShown,filtered.length))appendCards();requestAnimationFrame(()=>window.scrollTo({top:oldY,behavior:'instant'}));
  }finally{photoRefreshBusy=false;}
 }
@@ -422,3 +423,5 @@ const backbar=el('div','catalog-backbar'),back=button('','Назад',()=>{const
 function refreshRetailDay(){const day=retailDay();setTimeout(()=>{if(items.length)render();refreshRetailDay();},Math.max(250,Date.parse(day+'T21:00:00Z')-Date.now()+250));}
 refreshRetailDay();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&items.length)render();});
+
+

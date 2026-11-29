@@ -6,6 +6,7 @@ from urllib.parse import quote,unquote,urlencode
 REPO=Path(__file__).resolve().parents[1];RUNTIME=REPO/'runtime';WORK=RUNTIME/'work';OWNER=RUNTIME/'outputs/owner-dashboard';CAT=RUNTIME/'outputs/karatnik-catalog'
 BACKEND='https://karatnik-product-photos.workspace-903713.chatgpt.site'
 MASTER='18RDx2lWEJk6wfsw01lzz6WzTq-rdElfaQj_VzHblJ14';SUPPLEMENT='1-jMJB9MRi3Tbb9oeARM0SwZ4vIhTF-xMPRmVaA6P_kU'
+from descriptive_fields import HEADERS as DESCRIPTIVE_HEADERS
 FILES=['data.json','stock.json','analytics.json','marketing.json','promotions.json']
 def read(p):return json.loads(Path(p).read_text(encoding='utf-8'))
 def write(p,v):
@@ -60,12 +61,30 @@ class Reader:
     for r,values in enumerate(column.get('values',[]),header_row):
      while len(rows)<=r:rows.append([])
      rows[r]+=['']*max(0,len(header)-len(rows[r]));rows[r][index]=values[0] if values else ''
+  # Sheets can round large/precise measurements when returning formatted text.
+  # Preserve formatted values generally, but overwrite only known numeric facts
+  # from an unformatted read. Article identifiers and descriptive text stay as-is.
+  numeric_headers={'Количество 1С','Остаток 1С, г','Остаток гр','ВЕС','ПРЦ, ₽'}
+  raw_indexes=[i for i,v in enumerate(header) if str(v).strip() in numeric_headers and i in indexes]
+  for index in raw_indexes:
+   params=[('valueRenderOption','UNFORMATTED_VALUE'),('ranges',f'{sheet}!{col(index)}{header_row+1}:{col(index)}{height}')]
+   result=self.get(base+'/values:batchGet',params).get('valueRanges',[])
+   if len(result)!=1:raise RuntimeError('Неполный ответ Google для числовой колонки '+str(header[index]))
+   for r,values in enumerate(result[0].get('values',[]),header_row):
+    while len(rows)<=r:rows.append([])
+    rows[r]+=['']*max(0,len(header)-len(rows[r]));rows[r][index]=values[0] if values else ''
   if self.get(header_url,{'valueRenderOption':'FORMATTED_VALUE'}).get('values',[[]])[0]!=header:raise RuntimeError('Заголовки изменились во время чтения: '+tab)
   return rows
 def build(fixtures=None):
  for p in [WORK,OWNER,CAT]:p.mkdir(parents=True,exist_ok=True)
  # Public catalog source overrides are kept outside the legacy photo bundle.
  shutil.copy2(REPO/'refresh/catalog.py',REPO/'catalog.py')
+ shutil.copy2(REPO/'refresh/stock_snapshot.py',REPO/'stock_snapshot.py')
+ shutil.copy2(REPO/'refresh/stock_snapshot.py',CAT/'stock_snapshot.py')
+ shutil.copy2(REPO/'refresh/stock_snapshot.py',OWNER/'stock_snapshot.py')
+ shutil.copy2(REPO/'refresh/descriptive_fields.py',REPO/'descriptive_fields.py')
+ shutil.copy2(REPO/'refresh/descriptive_fields.py',CAT/'descriptive_fields.py')
+ shutil.copy2(REPO/'refresh/descriptive_fields.py',OWNER/'descriptive_fields.py')
  shutil.copytree(REPO/'refresh/catalog-assets',REPO/'site',dirs_exist_ok=True)
  shutil.copy2(REPO/'catalog.py',CAT/'catalog.py');shutil.copy2(REPO/'refresh/catalog-config.json',CAT/'config.json');shutil.copytree(REPO/'site',CAT/'site',dirs_exist_ok=True)
  for p in (REPO/'refresh/builders').glob('*.py'):shutil.copy2(p,(CAT if p.name=='enrich_attributes.py' else OWNER)/p.name)
@@ -77,9 +96,11 @@ def build(fixtures=None):
  if fixtures:
   f=Path(fixtures);master=read(f/'master.json');supp=read(f/'supplement.json');sales=read(f/'sales.json');stamp=master['read_at'];set_rows=read(f/'sets.json')
  else:
-  reader=Reader();config=read(CAT/'config.json');allowed=set(config['headers'].values())|{'Группа вставки','Дата прихода','Дата продажи','Остаток гр','Ожидаемая дата поступления','Ожидаемая дата','Метка'}
+  reader=Reader();config=read(CAT/'config.json');allowed=set(config['headers'].values())|{'Группа вставки','Дата прихода','Дата продажи','Остаток гр','Количество 1С','Остаток 1С, г','Источник сверки 1С','Ожидаемая дата поступления','Ожидаемая дата','Метка'}
+  allowed|=set(DESCRIPTIVE_HEADERS.values())
   mr=reader.rows(MASTER,'Исходники',allowed=allowed,required=config['headers'].values())
   allowed={'Артикул','Бренд','Наименование изделия','Полн/Пуст','Характеристика 2','Характеристика 3','Толщина','Проба','Цвет','Вставки полностью','Вставки','Тип замка','Основной камень (вставки)','Цвет камня','Тип огранки','Дата прихода','Размер','Группа вставки','Название на сайте','Метка','Ожидается (дата)'}
+  allowed|=set(DESCRIPTIVE_HEADERS.values())|{'Описание'}
   sr=reader.rows(SUPPLEMENT,'Артикулы',2,allowed,{'Артикул','Бренд','Характеристика 2','Тип замка'});sources=[]
   set_rows=reader.rows(SUPPLEMENT,'Комплекты',allowed={'Комплект','Бренд','Артикул','Подтверждено','Комментарий'},required={'Комплект','Бренд','Артикул','Подтверждено','Комментарий'})
   for file,stock in [('1pyv0zCDJFdHC36pxK99neo6uNUw8rl8Hu5d6d0DY4II','Ленинградская 33'),('1sGLiSfctiOHUN_ncirhwVTWl8LyMSE1R1djZWsMkYtg','Гостинка (В.Е.Левин)')]:
@@ -92,8 +113,11 @@ def build(fixtures=None):
  run(CAT/'catalog.py','--snapshot',str(WORK/'source-sept21.json'),'--previous',str(WORK/'before-refresh.json'),'--photos',str(CAT/'site/photos'),'--output',str(CAT/'site/data.json'),'--report-dir',str(WORK/'catalog-report'))
  stock=read(CAT/'site/data.json');write(OWNER/'stock.json',stock);rows=master['values'];headers={str(v).strip():i for i,v in enumerate(rows[0])}
  def value(row,name):return row[headers[name]] if headers[name]<len(row) else ''
- live=[r for r in rows[1:] if not value(r,'Наименование услуги') and value(r,'Артикул')]
- if len(live)!=sum(p['units'] for p in stock['items']):raise RuntimeError('Остатки не сходятся с исходными экземплярами.')
+ sys.path.insert(0,str(CAT));from stock_snapshot import facts_from_values
+ facts=list(facts_from_values(rows,read(CAT/'config.json')['headers']))
+ live=[r for r,fact in facts if fact['quantity']]
+ expected_units=sum(fact['quantity'] for r,fact in facts if fact['quantity'])
+ if expected_units!=sum(p['units'] for p in stock['items']):raise RuntimeError('Остатки не сходятся с исходными экземплярами.')
  write(WORK/'owner-product-reference.json',{'rows':[r[:4] for r in rows],'read_at':stamp})
  write(WORK/'marketing-stock-source.json',{'identity':[rows[0][:4]]+[r[:4] for r in live],'dates':[['Дата прихода']]+[[value(r,'Дата прихода')] for r in live],'read_at':stamp,'source':'Товар_Каратник · Исходники · Дата прихода'})
  for script in ['build_store_sales.py','build_analytics.py']:run(OWNER/script)
@@ -108,7 +132,7 @@ def build(fixtures=None):
  sys.path.insert(0,str(CAT));from catalog import validate_catalog,scan_site
  from build_sets import build_sets
  write(CAT/'site/sets.json',build_sets(set_rows,master['values'],stock))
- validate_catalog(stock,len(live));scan_site(CAT/'site')
+ validate_catalog(stock,expected_units);scan_site(CAT/'site')
  if any(not read(OWNER/name) for name in FILES):raise RuntimeError('Пустой результат.')
  shutil.copytree(CAT/'site',REPO/'site',dirs_exist_ok=True);shutil.copy2(REPO/'refresh/catalog-refresh.js',REPO/'site/catalog-refresh.js')
  html=(REPO/'site/index.html').read_text(encoding='utf-8')
@@ -135,3 +159,5 @@ if __name__=='__main__':
   else:build(args.fixtures)
  except Exception as exc:
   print('ОБНОВЛЕНИЕ ОСТАНОВЛЕНО: '+(str(exc) if isinstance(exc,RuntimeError) else type(exc).__name__));sys.exit(1)
+
+

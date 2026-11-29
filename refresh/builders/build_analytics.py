@@ -9,6 +9,7 @@ source=read(workspace/'work/source-sept21.json')['values']
 raw=read(workspace/'work/owner-store-sales-v2.json')
 sys.path.insert(0,str(workspace/'outputs/karatnik-catalog'))
 from catalog import resolve_headers, normalize_stock, normalize_size, ERROR_VALUES, unit_number, canonical_article, configure_article_spellings
+from stock_snapshot import stock_fact
 configure_article_spellings(source)
 for sale in sales['items']:
     sale['art']=canonical_article(sale.get('art'),sale.get('brand'))
@@ -49,7 +50,10 @@ for sale in sales['items']:
 stock_units=[]
 for cells in source[1:]:
     row={field:text(cells[i]) if i<len(cells) else '' for field,i in columns.items()}
-    if row['service'] or not any(row.values()):continue
+    if not any(row.values()):continue
+    fact=stock_fact(row,'quantity_1c' in columns)
+    if not fact['quantity']:continue
+    row['weight']=fact['weight']
     if (config.get('ignore_empty_code_templates') and row.get('tip')
             and not any(v for k,v in row.items() if k!='tip')):continue
     if row['code']=='ЮР-000' and not any(v for k,v in row.items() if k!='code'):continue
@@ -59,9 +63,10 @@ for cells in source[1:]:
     row.update(config.get('article_characteristic_overrides',{}).get(art,{}))
     store=normalize_stock(row['stock'],config.get('stock_aliases',{}))[0]
     received,received_quality=parse_date(cells[header['Дата прихода']] if len(cells)>header['Дата прихода'] else None)
-    stock_units.append(dict(code=row['code'],received_date=received or '',received_quality=received_quality,grams=unit_number(row.get('weight'),positive=True),key=key(art,p['marka']),art=art,brand=p['marka'],category=p['tip'],proba=row['proba'],cvet=row['cvet'],size=normalize_size(row['size']),weave=row['char2'],char3=row['char3'],thickness=normalize_size(row['thickness']),stock=store,units=1))
+    stock_units.append(dict(code=row['code'],received_date=received or '',received_quality=received_quality,grams=unit_number(row.get('weight'),positive=True),total_grams=unit_number(fact.get('total_grams'),positive=True),key=key(art,p['marka']),art=art,brand=p['marka'],category=p['tip'],proba=row['proba'],cvet=row['cvet'],size=normalize_size(row['size']),weave=row['char2'],char3=row['char3'],thickness=normalize_size(row['thickness']),stock=store,units=fact['quantity']))
 from collections import Counter
-actual=Counter((r['art'],r['stock']) for r in stock_units)
+actual=Counter()
+for r in stock_units:actual[(r['art'],r['stock'])]+=r['units']
 expected=Counter({(p['art'],s):q for p in stock['items'] for s,q in p['stocks'].items()})
 if actual!=expected:raise ValueError('Unit stock does not reconcile with catalog by article and store')
 snapshots={stock['generated_at']:stock}
@@ -85,3 +90,5 @@ for p in stock['items']:
 out=dict(sales=enriched,stock=stock,stock_units=stock_units,history=history,history_dates=[s for s,_ in ordered],sales_read_at=sales['read_at'],attribute_snapshot=read(workspace/'work/source-sept21.json')['read_at'],movement_history_available=False,unit_receipt_dates_available=True)
 (root/'analytics.json').write_text(json.dumps(out,ensure_ascii=False),encoding='utf-8')
 print(json.dumps({'snapshots':len(ordered),'sales':len(enriched),'sizes_known':sum(bool(r['size']) for r in enriched),'history_from':ordered[0][0]},ensure_ascii=False))
+
+

@@ -1,6 +1,8 @@
 """Сборщик каталога. Исходная таблица доступна только для чтения."""
 from __future__ import annotations
 
+from stock_snapshot import snapshot_columns, stock_fact
+from descriptive_fields import HEADERS as DESCRIPTIVE_HEADERS, master_details
 import argparse
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -20,7 +22,7 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parent
 ERROR_VALUES = {'#N/A', '#REF!', '#VALUE!', '#DIV/0!', '#NAME?', '#NUM!', '#ERROR!', '#Н/Д', '#ССЫЛКА!', '#ЗНАЧ!'}
 ITEM_FIELDS = {'art', 'tip', 'char2', 'proba', 'cvet', 'polnpust', 'kamni', 'marka', 'vstavka', 'naim', 'photo', 'sizes', 'stocks', 'units', 'details'}
-OPTIONAL_ITEM_FIELDS = {'codes', 'stock_codes'}
+OPTIONAL_ITEM_FIELDS = {'codes', 'stock_codes','photoGallery'}
 FORBIDDEN = re.compile(r'цен(?:а|ы|у|е|ой|ами|ах)\b|себестоим\w*|марж\w*|нацен\w*|закуп\w*|\b(?:price|cost|margin|markup|purchase)\b', re.I)
 TYPES = {x.casefold(): x for x in ('Кольцо', 'Серьги', 'Цепь', 'Браслет', 'Подвеска', 'Колье', 'Пирсинг', 'Брошь', 'Сувенир')}
 KNOWN_STOCKS = {'Общий склад', 'Центральный склад', 'О.А.'}
@@ -48,6 +50,9 @@ def unit_number(value, *, positive=False):
 
 def unit_entry(record):
     entry = {'code': record['code'], 'size': record['size']}
+    if record.get('quantity',1)>1:entry['quantity']=record['quantity']
+    if re.fullmatch(r'\d{3,4}',record.get('proba','')):entry['assay']=record['proba']
+    if record.get('raw_inserts'):entry['inserts_raw']=record['raw_inserts']
     for field, value in (('grams', unit_number(record.get('weight'), positive=True)),
                          ('prc', unit_number(record.get('prc')))):
         if value is not None:
@@ -73,6 +78,9 @@ def resolve_headers(header, config):
     columns = {key: first[name] for key, name in required.items()}
     for field, name in [('lock', 'Тип замка'), ('kamni', 'Группа вставки')]:
         if name in first and field not in columns: columns[field] = first[name]
+    columns.update({'catalog_'+field:first[name] for field,name in DESCRIPTIVE_HEADERS.items() if name in first})
+    try:columns.update(snapshot_columns(header))
+    except ValueError as e:raise BuildError(str(e)) from e
     return columns
 
 
@@ -163,15 +171,23 @@ def normalize_stock(value, aliases):
 _ARTICLE_SPELLINGS = {}
 
 
+def brand_identity(brand):
+    return re.sub(r'\s+', '', unicodedata.normalize('NFC', text(brand))).casefold()
+
+
 def article_identity(art, brand):
     """Whitespace does not distinguish models; punctuation and brand still do."""
+    art=unicodedata.normalize('NFC',str(art or ''))
+    brand_key=brand_identity(brand)
+    if brand_key == 'соколов':
+        art = re.sub(r'\s*№\s*\d{2}\s+\d+\s*$', '', str(art or ''))
     art = re.sub(r'\s+', '', str(art or ''))
-    if re.sub(r'\s+', '', str(brand or '')).casefold() == 'каратов':
+    if brand_key == 'каратов':
         art = re.sub(r'-РА$', '', art, flags=re.I)
-    if (re.sub(r'\s+', '', str(brand or '')).casefold() == 'голденглоб'
+    if (brand_key == 'голденглоб'
             and (match := re.fullmatch(r'БрЛТннс01(?:_\d+(?:[,.]\d+)?см)?_бцФ_(з585|бз585)', art, re.I))):
         return 'БрЛТннс01_бцФ_' + match[1].lower()
-    if (re.sub(r'\s+', '', str(brand or '')).casefold() == 'голденглоб'
+    if (brand_key == 'голденглоб'
             and re.fullmatch(r'(?:Кольцо)?КЛ-63(?:/\d+(?:[,.]\d+)?/бцФ/з585)?', art, re.I)):
         return 'КЛ-63'
     return art
@@ -188,7 +204,7 @@ def configure_article_spellings(rows, art_col=3, brand_col=0, header_rows=1):
             continue
         identity = article_identity(art, brand)
         preferred = identity if identity != re.sub(r'\s+', '', art) else art
-        _ARTICLE_SPELLINGS.setdefault((identity, brand.casefold()), preferred)
+        _ARTICLE_SPELLINGS.setdefault((identity, brand_identity(brand)), preferred)
 
 
 def canonical_article(art, brand):
@@ -196,7 +212,7 @@ def canonical_article(art, brand):
     if art.startswith('Без артикула · '):
         return art
     identity = article_identity(art, brand)
-    return _ARTICLE_SPELLINGS.get((identity, text(brand).casefold()), identity)
+    return _ARTICLE_SPELLINGS.get((identity, brand_identity(brand)), identity)
 
 
 def photo_filename(art):
@@ -209,6 +225,45 @@ def photo_filename(art):
     if re.match(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)', filename, re.I):
         filename = escaped(filename[0]) + filename[1:]
     return filename + '.webp'
+
+
+def model_identity(art, brand):
+    return article_identity(art,brand).casefold(),brand_identity(brand)
+
+
+def _previous_photo_owners(previous):
+    owners=defaultdict(list)
+    if not previous:return owners
+    for item in previous.get('items',[]):
+        values=[item.get('photo',''),*(item.get('photoGallery',[]) if isinstance(item.get('photoGallery'),list) else [])]
+        for value in values:
+            if isinstance(value,str) and re.fullmatch(r'photos/[^/\\]+\.webp',value,re.I):
+                owner=owners[model_identity(item.get('art'),item.get('marka'))]
+                pair=(unicodedata.normalize('NFC',text(item.get('art'))),value)
+                if pair not in owner:owner.append(pair)
+    return owners
+
+
+def _photo_article(art, brand):
+    return 'КольцоКЛ-63' if art == 'КЛ-63' and brand_identity(brand) == 'голденглоб' else art
+
+
+def _photo_for_model(model, article, filename, owners, previous_photos, photos):
+    if photos is None:return '',[]
+    photo_root=Path(photos).resolve()
+    known=previous_photos.get(model,[])
+    exact=[value for prior_article,value in known if prior_article==unicodedata.normalize('NFC',article)]
+    selected=exact[0] if exact else known[0][1] if known else ''
+    if known:
+        gallery=[]
+        for _,value in known:
+            if value not in gallery:gallery.append(value)
+        if selected not in gallery:raise BuildError('Не удалось выбрать cover из прежней галереи модели.')
+        return selected,[selected]+[value for value in gallery if value!=selected]
+    if len(owners.get(filename,()))>1:return '',[]
+    target=(photo_root/filename).resolve()
+    value='photos/'+filename if target.parent==photo_root and target.is_file() else ''
+    return value,([value] if value else [])
 
 
 def stone_groups(row):
@@ -259,7 +314,7 @@ def scan_forbidden(value):
         raise BuildError('В готовом результате обнаружено запрещённое финансовое слово или поле. Выгрузка остановлена.')
 
 
-def validate_catalog(data, expected_units, previous=None, max_drop=0.15):
+def validate_catalog(data, expected_units, previous=None, max_drop=0.15, legacy_previous=False):
     scan_forbidden(data)
     if set(data) != {'generated_at', 'items'} or not isinstance(data['items'], list):
         raise BuildError('Неверная структура каталога.')
@@ -269,16 +324,20 @@ def validate_catalog(data, expected_units, previous=None, max_drop=0.15):
             raise ValueError()
     except (ValueError, TypeError, AttributeError):
         raise BuildError('Неверное время формирования каталога.') from None
-    articles = set()
+    models = set()
     total = 0
     for item in data['items']:
         if set(item) - OPTIONAL_ITEM_FIELDS not in (ITEM_FIELDS, ITEM_FIELDS - {'details'}):
             raise BuildError('В карточке есть лишние или отсутствующие поля.')
         if 'codes' in item and (not isinstance(item['codes'], list) or any(not isinstance(c, str) or not c.strip() for c in item['codes'])):
             raise BuildError('Некорректные внутренние коды изделия.')
-        if not isinstance(item['art'], str) or not item['art'].strip() or item['art'] in articles:
-            raise BuildError('Пустой или повторный артикул в каталоге.')
-        articles.add(item['art'])
+        if 'photoGallery' in item and (not isinstance(item['photoGallery'],list) or any(not isinstance(p,str) or not re.fullmatch(r'photos/[^/\\]+\.webp',p,re.I) for p in item['photoGallery']) or len(set(item['photoGallery']))!=len(item['photoGallery'])):
+            raise BuildError('Некорректная галерея фотографий изделия.')
+        if not isinstance(item['art'], str) or not item['art'].strip() or not isinstance(item['marka'],str) or not item['marka'].strip():
+            raise BuildError('Пустой артикул или бренд в каталоге.')
+        identity=(item['art'],brand_identity(item['marka'])) if legacy_previous else (article_identity(item['art'],item['marka']).casefold(),brand_identity(item['marka']))
+        if identity in models:raise BuildError('Повтор модели по артикулу и бренду в каталоге.')
+        models.add(identity)
         if type(item['units']) is not int or item['units'] <= 0:
             raise BuildError('Неверное число единиц.')
         if not isinstance(item['stocks'], dict) or not item['stocks']:
@@ -292,10 +351,13 @@ def validate_catalog(data, expected_units, previous=None, max_drop=0.15):
             if not isinstance(stock_codes,dict) or set(stock_codes)!=set(item['stocks']):
                 raise BuildError('Склады в кодах единиц не совпадают с остатками.')
             for stock,entries in stock_codes.items():
-                if not isinstance(entries,list) or len(entries)!=item['stocks'][stock]:
+                if not isinstance(entries,list) or sum(e.get('quantity',1) for e in entries if isinstance(e,dict))!=item['stocks'][stock]:
                     raise BuildError('Число кодов единиц не совпадает с остатком по складу.')
-                if any(not isinstance(entry,dict) or not {'code','size'} <= set(entry) or set(entry)-{'code','size','grams','prc','cvet'}
+                if any(not isinstance(entry,dict) or not {'code','size'} <= set(entry) or set(entry)-{'code','size','grams','prc','cvet','quantity','assay','inserts_raw'}
                        or not isinstance(entry['code'],str) or not isinstance(entry['size'],str)
+                       or ('assay' in entry and (not isinstance(entry['assay'],str) or not re.fullmatch(r'\d{3,4}',entry['assay'])))
+                       or ('inserts_raw' in entry and (not isinstance(entry['inserts_raw'],str) or len(entry['inserts_raw'])>8000))
+                       or ('quantity' in entry and (type(entry['quantity']) is not int or entry['quantity']<1))
                        or ('cvet' in entry and not isinstance(entry['cvet'],str))
                        or any(type(entry[field]) not in (int,float) or not math.isfinite(entry[field])
                               or entry[field] < 0 or (field=='grams' and entry[field]==0)
@@ -314,8 +376,8 @@ def validate_catalog(data, expected_units, previous=None, max_drop=0.15):
     if previous is not None:
         old_count = len(previous['items'])
         # Decimal исключает погрешность на границе ровно 15%.
-        if old_count and Decimal(len(articles)) < Decimal(old_count) * (1 - Decimal(str(max_drop))):
-            raise BuildError(f'Число артикулов снизилось более чем на {max_drop:.0%}: {old_count} → {len(articles)}.')
+        if old_count and Decimal(len(models)) < Decimal(old_count) * (1 - Decimal(str(max_drop))):
+            raise BuildError(f'Число моделей снизилось более чем на {max_drop:.0%}: {old_count} → {len(models)}.')
 
 
 def scan_site(directory):
@@ -334,7 +396,7 @@ def scan_site(directory):
             scan_forbidden(json.loads(content) if path.suffix.lower() == '.json' else content)
 
 
-def analyze(values, config, photos=None, generated_at=None):
+def analyze(values, config, photos=None, generated_at=None, previous=None):
     if not values:
         raise BuildError('Источник пуст: нет строки заголовков.')
     columns = resolve_headers(values[0], config)
@@ -351,6 +413,7 @@ def analyze(values, config, photos=None, generated_at=None):
     stock_counts = Counter()
     for number, cells in enumerate(values[1:], 2):
         row = {key: text(cells[i]) if i < len(cells) else '' for key, i in columns.items()}
+        vi=columns.get('vstavka');raw=cells[vi] if vi is not None and vi<len(cells) else '';row['raw_inserts']=raw if isinstance(raw,str) else ''
         row['art'] = canonical_article(row['art'], row['marka'])
         if not any(row.values()):
             blank_rows += 1
@@ -365,6 +428,9 @@ def analyze(values, config, photos=None, generated_at=None):
             ignored_templates += 1
             event(log, 'ПУСТАЯ ЗАГОТОВКА ИСКЛЮЧЕНА', number, code=row['code'])
             continue
+        try:fact=stock_fact(row,'quantity_1c' in columns)
+        except ValueError as e:
+            blockers.append(f'Строка {number}: {e}');continue
         for field, value in list(row.items()):
             if value in ERROR_VALUES:
                 event(log, 'ОШИБКА ФОРМУЛЫ', number, row['art'], field=field)
@@ -373,9 +439,10 @@ def analyze(values, config, photos=None, generated_at=None):
                 row[field] = ''
         if not row['art']:
             event(log, 'НЕТ АРТИКУЛА', number, code=row['code'], name=row['naim'], stock=row['stock'], in_stock=not row['service'])
-        if row['service']:
+        if not fact['quantity']:
             continue
-        inventory += 1
+        row['quantity']=fact['quantity'];row['weight']=fact['weight']
+        inventory += fact['quantity']
         if not row['art']:
             no_art += 1
             if config.get('missing_article_policy') == 'unit_code':
@@ -400,7 +467,7 @@ def analyze(values, config, photos=None, generated_at=None):
         if not row['stock']:
             event(log, 'НЕТ СКЛАДА', number, row['art'])
         row['stock'], unknown = normalize_stock(row['stock'], config.get('stock_aliases', {}))
-        stock_counts[row['stock']] += 1
+        stock_counts[row['stock']] += row['quantity']
         if unknown:
             event(log, 'НОВЫЙ СКЛАД', number, row['art'], value=row['stock'])
         if row['polnpust'] == 'Пустотелый':
@@ -422,7 +489,7 @@ def analyze(values, config, photos=None, generated_at=None):
         if row['kamni'] == 'Не определено':
             event(log, 'КАМНИ НЕ ОПРЕДЕЛЕНЫ', number, row['art'])
         if row['art']:
-            groups[row['art']].append(row)
+            groups[(article_identity(row['art'],row['marka']).casefold(),brand_identity(row['marka']))].append(row)
     for code, numbers in codes.items():
         if len(numbers) > 1:
             event(log, 'ПОВТОР КОДА', code=code, rows=numbers)
@@ -434,7 +501,15 @@ def analyze(values, config, photos=None, generated_at=None):
         blockers.append('В источнике не найдено ни одной строки в наличии.')
     items = []
     fields = ('tip', 'char2', 'proba', 'cvet', 'polnpust', 'kamni', 'marka', 'vstavka', 'naim')
-    for art, records in sorted(groups.items()):
+    ordered_groups=sorted(groups.items())
+    photo_owners=defaultdict(set)
+    for model,records in ordered_groups:
+        article=canonical_article(records[0]['art'],records[0]['marka'])
+        filename=photo_filename(_photo_article(article,records[0]['marka']))
+        photo_owners[filename].add(model)
+    previous_photos=_previous_photo_owners(previous)
+    for model, records in ordered_groups:
+        art=canonical_article(records[0]['art'],records[0]['marka'])
         item = {'art': art}
         for field in fields:
             item[field], variants = most_common(records, field)
@@ -446,8 +521,9 @@ def analyze(values, config, photos=None, generated_at=None):
             if len(variants) > 1:
                 event(log, 'КОНФЛИКТ', art=art, field=field, values=variants, chosen=chosen)
         item['details'] = {field: sorted({r.get(field, '') for r in records if r.get(field, '')}, key=size_key)
-                           for field in ('char2', 'char3', 'thickness', 'weight', 'vstavka', 'polnpust', 'lock')}
+                           for field in ('char2', 'char3', 'thickness', 'weight', 'vstavka', 'polnpust', 'lock', 'proba')}
         item['details'] = {key: values for key, values in item['details'].items() if values}
+        item['details'].update(master_details(records))
         colors = sorted({r['cvet'] for r in records if r['cvet']})
         if len(colors) > 1:
             item['details']['cvet'] = colors
@@ -461,20 +537,22 @@ def analyze(values, config, photos=None, generated_at=None):
                     item['details'].pop(field, None)
         item['codes'] = sorted({r['code'] for r in records if r['code']})
         item['tip'] = item['tip'] or 'Не определено'
-        stocks = Counter(r['stock'] for r in records)
-        sizes = Counter(r['size'] for r in records if r['size'])
+        stocks=Counter();sizes=Counter()
+        for r in records:
+            stocks[r['stock']]+=r['quantity']
+            if r['size']:sizes[r['size']]+=r['quantity']
         stock_codes=defaultdict(list)
         for record in records:
             entry = unit_entry(record)
             if len(colors) > 1:
                 entry['cvet'] = record['cvet']
             stock_codes[record['stock']].append(entry)
-        item.update(units=len(records), stocks=dict(sorted(stocks.items())),
+        item.update(units=sum(r['quantity'] for r in records), stocks=dict(sorted(stocks.items())),
                     sizes=[{'s': s, 'q': sizes[s]} for s in sorted(sizes, key=size_key)],
                     stock_codes={stock:stock_codes[stock] for stock in sorted(stocks)})
-        photo_art = 'КольцоКЛ-63' if art == 'КЛ-63' and item['marka'].replace(' ', '').casefold() == 'голденглоб' else art
-        filename = photo_filename(photo_art)
-        item['photo'] = 'photos/' + quote(filename, safe='-_.') if art not in technical_keys and photos and (Path(photos) / filename).is_file() else ''
+        filename=photo_filename(_photo_article(art,item['marka']))
+        item['photo'],gallery = ('',[]) if art in technical_keys else _photo_for_model(model,art,filename,photo_owners,previous_photos,photos)
+        if gallery:item['photoGallery']=gallery
         items.append(item)
     data = {'generated_at': generated_at or datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'), 'items': items}
     no_photos = [item for item in items if not item['photo']]
@@ -570,16 +648,16 @@ def main():
         config = json.loads(Path(args.config).read_text(encoding='utf-8'))
         snapshot = json.loads(Path(args.snapshot).read_text(encoding='utf-8')) if args.snapshot else None
         values = snapshot['values'] if snapshot else read_google(config)
-        data, report = analyze(values, config, args.photos, snapshot.get('read_at') if snapshot else None)
         previous = None
         if not args.diagnose:
             if args.previous:
                 previous = json.loads(Path(args.previous).read_text(encoding='utf-8'))
                 if not isinstance(previous.get('items'), list) or not previous['items']:
                     raise BuildError('Предыдущий каталог пуст или повреждён.')
-                validate_catalog(previous, sum(i['units'] for i in previous['items']))
-            elif not args.bootstrap:
-                report['blockers'].append('Не задан предыдущий каталог. Только для первой сборки используйте --bootstrap.')
+                validate_catalog(previous, sum(i['units'] for i in previous['items']),legacy_previous=True)
+        data, report = analyze(values, config, args.photos, snapshot.get('read_at') if snapshot else None, previous)
+        if not args.diagnose and not args.previous and not args.bootstrap:
+            report['blockers'].append('Не задан предыдущий каталог. Только для первой сборки используйте --bootstrap.')
         report_dir = Path(args.report_dir)
         atomic_write(report_dir / 'report.json', json.dumps(report, ensure_ascii=False, indent=2) + '\n')
         atomic_write(report_dir / 'report.md', markdown_report(report))
@@ -603,4 +681,7 @@ def main():
 
 if __name__ == '__main__':
     sys.exit(main())
+
+
+
 

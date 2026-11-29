@@ -9,6 +9,7 @@ WORK=ROOT.parents[1]/'work'
 CAT=ROOT.parent/'karatnik-catalog/site'
 sys.path.insert(0,str(CAT.parent))
 from catalog import canonical_article, configure_article_spellings
+from stock_snapshot import master_current_quantity
 def read(p):return json.loads(p.read_text(encoding='utf-8'))
 def key(a,b):return canonical_article(a,b)+'|'+str(b).strip().casefold()
 def positive_weight(value):
@@ -33,7 +34,7 @@ def master_promotion_facts(rows, confirmed_receipts=None):
   if planned:expected[k]=planned
   if 'скоро' in value(label_i).lower().replace('ё','е'):manual_soon.add(k)
   receipt=(value(headers.get('Код')),date_value(value(headers.get('Дата прихода'))),brand)
-  if (positive_weight(value(weight_i)) or receipt in (confirmed_receipts or set())) and not value(sale_i) and not value(service_i):available.add(k)
+  if master_current_quantity(row,headers,receipt in (confirmed_receipts or set()))>0:available.add(k)
  return expected,available,manual_soon
 
 def supplement_soon_counts(rows):
@@ -68,8 +69,7 @@ def latest_confirmed_receipt(rows, today, confirmed_receipts=None):
    return row[i] if i is not None and i<len(row) else ''
   received=date_value(v('Дата прихода'))
   owner_confirmed=(str(v('Код') or '').strip(),received,str(v('Марка/бренд') or v('Марка/брендК') or '').strip()) in (confirmed_receipts or set())
-  if (received and received<=today.isoformat() and (positive_weight(v('Остаток гр')) or owner_confirmed)
-      and not v('Дата продажи') and not v('Наименование услуги')):
+  if received and received<=today.isoformat() and master_current_quantity(row,h,owner_confirmed)>0:
    dates.append(received)
  return max(dates,default=None)
 
@@ -82,10 +82,12 @@ def snapshot_products(items):
    for entries in p.get('stock_codes',{}).values():
     for entry in entries:
      if entry.get('cvet') in ('КР','Б'):by_color[entry['cvet']].append(entry)
-   if by_color and sum(map(len,by_color.values()))==p['units']:
+   if by_color and sum(e.get('quantity',1) for entries in by_color.values() for e in entries)==p['units']:
     for color,entries in by_color.items():
-     sizes=Counter(e['size'] for e in entries if e.get('size'))
-     expanded.append({'art':'БрЛТннс01_бцФ_'+('бз585' if color=='Б' else 'з585'),'marka':p['marka'],'units':len(entries),'sizes':[{'s':s,'q':q} for s,q in sizes.items()]})
+     sizes=Counter()
+     for e in entries:
+      if e.get('size'):sizes[e['size']]+=e.get('quantity',1)
+     expanded.append({'art':'БрЛТннс01_бцФ_'+('бз585' if color=='Б' else 'з585'),'marka':p['marka'],'units':sum(e.get('quantity',1) for e in entries),'sizes':[{'s':s,'q':q} for s,q in sizes.items()]})
     continue
   # Preserve an ambiguous historical model intact when a complete split is unavailable.
   expanded.append(p)
@@ -217,5 +219,7 @@ def build():
  for target in (ROOT/'promotions.json',CAT/'promotions.json'):target.write_text(json.dumps(out,ensure_ascii=False),encoding='utf-8')
  print(json.dumps({'selections':dict(Counter(t for e in meta.values() for t in e['tags'])),'upcoming':len(upcoming),'master_planned':len(expected),'overdue_waiting':overdue_waiting,'unplanned_waiting':unplanned_waiting,'supplement_manual_soon':supplement_soon,'supplement_soon_without_plan':supplement_soon_unplanned},ensure_ascii=False))
 if __name__=='__main__':build()
+
+
 
 
