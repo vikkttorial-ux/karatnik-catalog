@@ -73,8 +73,8 @@ def stock_fingerprint(stock):
     return hashlib.sha256(raw).hexdigest()
 
 def _load_live_labels():
-    request=Request(LABELS_URL,headers={'Accept':'application/json','Cache-Control':'no-cache'})
-    with urlopen(request,timeout=8) as response:
+    request=Request(LABELS_URL,headers={'Accept':'application/json','Cache-Control':'no-cache','User-Agent':'Mozilla/5.0 (compatible; KaratnikCatalogRefresh/1.0)'})
+    with urlopen(request,timeout=20) as response:
         raw=response.read(4*1024*1024+1)
     if len(raw)>4*1024*1024:raise ValueError('Live labels manifest is too large')
     return json.loads(raw.decode('utf-8'))
