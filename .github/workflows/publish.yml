@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths: [catalog-bundle.zip, .github/workflows/publish.yml, '.refresh/request.json', 'refresh/**']
   workflow_dispatch:
+  # GitHub cron uses UTC: 05:03 UTC = 08:03 Europe/Moscow.
+  schedule:
+    - cron: '3 * * * *'
 permissions:
   actions: read
   contents: read
