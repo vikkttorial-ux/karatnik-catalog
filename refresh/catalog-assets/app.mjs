@@ -333,12 +333,15 @@ function updateFreshness() {
 async function load() {
   if(loading) return;loading=true;$('loading-panel').hidden=false;$('error-panel').hidden=true;
   try {
-    const response=await fetch('./data.json',{cache:'no-cache'});
+    const [response,setResponse,promoResponse,campaignResponse]=await Promise.all([
+      fetch('./data.json',{cache:'no-cache'}),fetch('./sets.json',{cache:'no-cache'}),
+      fetch('./promotions.json',{cache:'no-cache'}),fetch('./campaign-1111.json',{cache:'no-store'})
+    ]);
     if(!response.ok) throw new Error('Не удалось прочитать данные');
     const data=validateData(await response.json());
-    const setResponse=await fetch('./sets.json',{cache:'no-cache'});if(!setResponse.ok)throw Error('Комплекты недоступны');setsManifest=validateSets(await setResponse.json());try{setsManifest=await loadConfirmedSets();}catch{/* The last published confirmed source remains available. */}
-    const promoResponse=await fetch('./promotions.json',{cache:'no-cache'});if(!promoResponse.ok)throw Error('Подборки недоступны');let promotions=await promoResponse.json();try{promotions=await loadLivePromotions(data,promotions);}catch(e){const warning=el('p','no-sizes',e.message);$('results').prepend(warning);}
-    const campaignResponse=await fetch('./campaign-1111.json',{cache:'no-store'});if(!campaignResponse.ok)throw Error('Условия акции недоступны');campaignManifest=validateCampaign(await campaignResponse.json());lastCampaignDay=campaignDay();
+    if(!setResponse.ok)throw Error('Комплекты недоступны');setsManifest=validateSets(await setResponse.json());try{setsManifest=await loadConfirmedSets();}catch{/* The last published confirmed source remains available. */}
+    if(!promoResponse.ok)throw Error('Подборки недоступны');let promotions=await promoResponse.json();try{promotions=await loadLivePromotions(data,promotions);}catch(e){const warning=el('p','no-sizes',e.message);$('results').prepend(warning);}
+    if(!campaignResponse.ok)throw Error('Условия акции недоступны');campaignManifest=validateCampaign(await campaignResponse.json());lastCampaignDay=campaignDay();
     let attributeOverrides=new Map();try{attributeOverrides=await loadAttributeOverrides();}catch(e){const warning=el('p','no-sizes',e.message);$('results').prepend(warning);}
     generatedAt=data.generated_at;approvedPhotos=await loadApprovedPhotos();items=prepareItems(showcase(data,promotions).items.map(source=>{const p=applyAttributeOverrides(source,attributeOverrides);const photoCandidate=approvedPhotos.get(photoPair(p.art,p.marka));const approved=photoCandidate&&(!p.photoVersionAt||!photoCandidate.updatedAt||Date.parse(photoCandidate.updatedAt)>Date.parse(p.photoVersionAt))?photoCandidate:null;return withCampaign({...p,...(approved?{photo:approved.url,photoFallback:p.photo,photoSource:'approved',photoGallery:[...(approved.photos||[]),...(p.photoGallery||[])]}:{}),promotions:promotionInfo(p,promotions)},campaignManifest);}));
     items=prepareItems(attachSets(items,setsManifest));domains=Object.fromEntries(FILTER_KEYS.map(key=>[key,sortedDomain(key)]));
