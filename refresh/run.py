@@ -106,7 +106,11 @@ def build(fixtures=None):
   for file,stock in [('1pyv0zCDJFdHC36pxK99neo6uNUw8rl8Hu5d6d0DY4II','Ленинградская 33'),('1sGLiSfctiOHUN_ncirhwVTWl8LyMSE1R1djZWsMkYtg','Гостинка (В.Е.Левин)')]:
    rows=reader.rows(file,'Продажи',value_render_option='UNFORMATTED_VALUE')
    if not valid_sales_header(rows[0]):raise RuntimeError('Изменились колонки продаж.')
-   sources.append({'id':file,'stock':stock,'rows':[r[:16] for r in rows]})
+   cash=reader.rows(file,'DH',5,{'','Наличные на конец дня'},{'Наличные на конец дня'},value_render_option='UNFORMATTED_VALUE')
+   header=cash[4];matches=[i for i,v in enumerate(header) if str(v).strip()=='Наличные на конец дня']
+   if len(matches)!=1:raise RuntimeError('Неоднозначная колонка кассы DH')
+   ci=matches[0];cash_rows=[[r[1] if len(r)>1 else None,r[ci] if len(r)>ci else None] for r in cash[6:]]
+   sources.append({'id':file,'stock':stock,'rows':[r[:16] for r in rows],'cash_rows':cash_rows})
   stamp=datetime.now(timezone.utc).isoformat();master={'values':mr,'read_at':stamp};supp={'values':sr,'read_at':stamp};sales={'sources':sources,'read_at':stamp}
  write(WORK/'source-sept21.json',master);write(WORK/'supplement-articles.json',supp);write(WORK/'owner-store-sales-v2.json',sales)
  def run(path,*args):subprocess.run([sys.executable,'-X','utf8',str(path),*args],cwd=RUNTIME,check=True)

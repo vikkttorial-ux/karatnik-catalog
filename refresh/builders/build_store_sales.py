@@ -1,5 +1,6 @@
 """Local importer: sales M only; product reference does not add transactions."""
 import json,re,math
+from cash_summary import build_cash
 from pathlib import Path
 from datetime import datetime,timedelta
 from collections import defaultdict,Counter
@@ -57,6 +58,7 @@ for item in items:
     item['seller_active']=not item['seller'].casefold().startswith('муреева')
 out=Path(__file__).parent
 data=dict(read_at=src['read_at'],items=items,purchases=purchases,issues=issues,source='Продажи двух магазинов · итоговая сумма M',excluded_operations=dict(Counter(x['kind'] for x in excluded)))
+data['cash_balances']=build_cash(src['sources'])
 (out/'data.json').write_text(json.dumps(data,ensure_ascii=False),encoding='utf-8')
 (ROOT/'work/owner-excluded-operations.json').write_text(json.dumps(excluded,ensure_ascii=False),encoding='utf-8')
 print(json.dumps(dict(items=len(items),dates=[min(x['date'] for x in items),max(x['date'] for x in items)],issues=dict(Counter(x['reason'] for x in issues)),excluded=data['excluded_operations']),ensure_ascii=False))
