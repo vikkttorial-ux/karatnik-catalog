@@ -1,0 +1,33 @@
+name: Собственник — продажи и касса
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/owner-sales.yml', 'refresh/sales_refresh.py', 'refresh/builders/build_store_sales.py', 'refresh/builders/sales_enrichment.py', 'refresh/builders/cash_summary.py', 'refresh/test_sales_refresh.py']
+  workflow_dispatch:
+  schedule:
+    - cron: '5 * * * *'
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: catalog-pages
+  cancel-in-progress: false
+jobs:
+  sales:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Подготовить чтение источников
+        run: python -m pip install 'google-auth>=2,<3' 'requests>=2,<3'
+      - name: Проверить отдельное обновление продаж
+        run: python -m unittest discover -s refresh -p test_sales_refresh.py
+      - name: Прочитать и обновить продажи двух магазинов
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: python refresh/sales_refresh.py

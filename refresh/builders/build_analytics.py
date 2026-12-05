@@ -32,23 +32,8 @@ header={text(v):i for i,v in reversed(list(enumerate(source[0])))}
 bycode=defaultdict(list)
 for row in source[1:]:
     if len(row)>1 and code(row[1]):bycode[code(row[1])].append(row)
-rawrows={s['stock']:s['rows'] for s in raw['sources']}
-enriched=[]
-for sale in sales['items']:
-    if sale['kind']!='Продажа изделий':continue
-    r=dict(sale);rawrow=rawrows[r['stock']][r['source_row']-1]
-    candidates=[x for x in bycode.get(code(rawrow[5]) if len(rawrow)>5 else '',[]) if len(x)>3 and model_identity(x[3],x[0])==model_identity(r['art'],r['brand'])]
-    for field,name in [('size','Размер'),('weave','Характеристика 2'),('char3','Характеристика 3'),('thickness','Толщина')]:
-        i=header[name];values={text(x[i]) for x in candidates if len(x)>i and text(x[i])}
-        r[field]=next(iter(values)) if len(values)==1 else ''
-    r['size']=normalize_size(r['size'])
-    r['thickness']=normalize_size(r['thickness'])
-    for field,value in config.get('article_characteristic_overrides',{}).get(r['art'],{}).items():
-        r[{'char2':'weave'}.get(field,field)]=value
-    received={parse_date(x[header['Дата прихода']])[0] for x in candidates if len(x)>header['Дата прихода']}
-    received.discard(None)
-    r['received_date']=next(iter(received)) if len(received)==1 and next(iter(received))<=r['date'] else ''
-    r['key']=key(r['art'],r['brand']);enriched.append(r)
+from sales_enrichment import enrich_product_sales
+enriched=enrich_product_sales(sales,raw,source,config)
 stock_units=[]
 for cells in source[1:]:
     row={field:text(cells[i]) if i<len(cells) else '' for field,i in columns.items()}
@@ -96,5 +81,6 @@ for p in stock['items']:
 out=dict(sales=enriched,stock=stock,stock_units=stock_units,history=history,history_dates=[s for s,_ in ordered],sales_read_at=sales['read_at'],attribute_snapshot=read(workspace/'work/source-sept21.json')['read_at'],movement_history_available=False,unit_receipt_dates_available=True)
 (root/'analytics.json').write_text(json.dumps(out,ensure_ascii=False),encoding='utf-8')
 print(json.dumps({'snapshots':len(ordered),'sales':len(enriched),'sizes_known':sum(bool(r['size']) for r in enriched),'history_from':ordered[0][0]},ensure_ascii=False))
+
 
 
