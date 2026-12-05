@@ -1,5 +1,5 @@
 import {selectionContains} from './selection-core.mjs?v=sale1127';
-import {matchesRetail} from './retail-core.mjs?v=selected1127';
+import {matchesRetail} from './retail-core.mjs?v=diamond1205';
 import {setKey} from './set-core.mjs?v=sets1120';
 // Чистые функции поиска и фильтров: используются страницей и проверками.
 export const FILTER_KEYS = ['selection','tip','size','char2','char3','thickness','lock','marka','proba','cvet','polnpust','kamni','stock','photo','inspired_by','pendant_kind','religion','motif','saint','stone_types','occasions'];
@@ -40,7 +40,7 @@ export function blankState() {return {q:'',rubMin:'',rubMax:'',client:'',set:'',
 export function parseState(search) {
   const params = new URLSearchParams(search), state=blankState();
   for(const key of ['q','rubMin','rubMax','client','set','model','picks','discount',...FILTER_KEYS]) state[key]=params.get(key) || '';
-  if(!['50','40','20'].includes(state.discount)) state.discount='';
+  if(!['50','40','30','20'].includes(state.discount)) state.discount='';
   if(!supportsSize(state.tip)) state.size='';
   return state;
 }

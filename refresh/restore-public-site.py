@@ -58,10 +58,10 @@ print(json.dumps({'restoredRun':run['id'],'generatedAt':data['generated_at'],'mo
 
 
 # Update only reviewed code; the restored inventory bytes remain pinned.
-for name in ['app.mjs','retail-core.mjs','gram-sale-core.mjs']:
+for name in ['app.mjs','retail-core.mjs','gram-sale-core.mjs','catalog-core.mjs']:
     import shutil
     shutil.copyfile(Path('refresh/catalog-assets')/name,Path('site')/name)
 
 html=index.read_text(encoding='utf-8')
-html=re.sub(r'src="app\.mjs(?:\?[^"]*)?"','src="app.mjs?v=hide12000"',html)
+html=re.sub(r'src="app\.mjs(?:\?[^"]*)?"','src="app.mjs?v=diamond1205"',html)
 index.write_text(html,encoding='utf-8')

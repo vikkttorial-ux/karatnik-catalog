@@ -5,8 +5,15 @@ const key=(art,brand)=>normalize(art)+'|'+normalize(brand);
 const gold=new Set(['375','500','583','585','750','958','999']);
 export function gramDay(now=new Date()){return typeof now==='string'?now:formatter.format(now);}
 export function gramActive(now=new Date(),event=GRAM_EVENT){const day=gramDay(now);return event.enabled===true&&event.selected?.length===6&&new Set(event.selected.map(p=>key(p.art,p.brand))).size===6&&day>=event.starts&&day<=event.ends;}
+const strings=value=>Array.isArray(value)?value.filter(v=>typeof v==='string'):typeof value==='string'?[value]:[];
+export function hasDiamonds(item,entry=null){
+ const facts=[...strings(item.kamni),...strings(item.vstavka),...strings(item.details?.main_stone),...strings(item.details?.vstavka),...strings(item.details?.catalog_stone_types),...strings(item.attributes?.Вставки),...strings(item.facets?.stones),...strings(entry?.vstavka),...strings(entry?.attributes?.Вставки)];
+ return facts.some(text=>/бриллиант|алмаз|(?:lab[-\s]*grown|synthetic|natural)\s+diamonds?\b|бр[.\s-]*кр[.\s-]*\d+/iu.test(text.replace(/без\s+(?:бриллиант\p{L}*|алмаз\p{L}*|diamond\w*)/giu,'')));
+}
+export function diamondPercent(item,entry=null,now=new Date(),event=GRAM_EVENT){return gramActive(now,event)&&hasDiamonds(item,entry)?normalize(item.marka)==='каратник'?50:30:null;}
+export function percentAmount(base,percent){if(typeof base!=='number'||!Number.isFinite(base)||base<=0||typeof percent!=='number'||percent<=0||percent>=100)return null;const cents=Math.round(base*100),amount=Math.round(cents*(100-percent)/100)/100;return Number.isSafeInteger(cents)&&amount>0?amount:null;}
 export function gramRate(item,entry=null,now=new Date(),event=GRAM_EVENT){
- if(!gramActive(now,event)||!gold.has(String(entry?.assay||entry?.proba||item.proba||'').trim()))return null;
+ if(!gramActive(now,event)||diamondPercent(item,entry,now,event)!==null||!gold.has(String(entry?.assay||entry?.proba||item.proba||'').trim()))return null;
  const chain=['цепь','браслет'].includes(String(item.tip||'').trim().toLocaleLowerCase('ru'));
  if(chain&&event.selected.some(p=>key(p.art,p.brand)===key(item.art,item.marka)))return 8400;
  const weave=[item.char2,...(item.details?.char2||[]),...(item.details?.weave||[])].filter(v=>typeof v==='string').join(' ').toLocaleLowerCase('ru');

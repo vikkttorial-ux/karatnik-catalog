@@ -46,6 +46,7 @@ jobs:
         run: |
           python -m unittest discover -s refresh -p 'test_offline_showcase.py'
           node refresh/test-gram-sale.mjs
+          node refresh/test-diamond-offer.mjs
           node refresh/test-offline-projection.mjs
           node refresh/showcase-client/test_sw.mjs
           node refresh/export-customer-data.mjs site showcase-cache/source.json

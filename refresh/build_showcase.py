@@ -60,7 +60,8 @@ def validate(data):
             if u not in p['photos'] or set(pos)!={'x','y'} or any(type(v) not in [int,float] or not math.isfinite(v) or not 0<=v<=100 for v in pos.values()): raise ValueError('Invalid framing')
         if not isinstance(p.get('variants'),list) or not p['variants']: raise ValueError('No units')
         for v in p['variants']:
-            only(v,{'id','size','grams','price','facets','attributes','baseAmount','discount','store','copy','gramRate'})
+            only(v,{'id','size','grams','price','facets','attributes','baseAmount','discount','store','copy','gramRate','offerEndsOn'})
+            if 'offerEndsOn' in v and v['offerEndsOn'] != '2026-12-06': raise ValueError('Unknown retail offer expiry')
             if v.get('gramRate') is not None and v['gramRate'] not in {8400,9400,11900,12000}: raise ValueError('Unknown gram tariff')
             if not HASH.fullmatch(v.get('id','')): raise ValueError('Invalid unit identity')
             text(v.get('size',''),30)

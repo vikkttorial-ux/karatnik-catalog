@@ -7,10 +7,10 @@ import {createSelectionEditor} from './selection-ui.mjs?v=sale1127';
 import {decodeSelection,selectionContains} from './selection-core.mjs?v=sale1127';
 import {validateSets,attachSets,relatedSets,setLink,setKey} from './set-core.mjs?v=inline1129';
 import {clientSelectionUrl} from './share-core.mjs?v=sale1127';
-import {gramRate,gramLabel,gramPriority,retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay} from './retail-core.mjs?v=gram1205';
+import {gramRate,gramLabel,gramPriority,retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay,diamondPercent} from './retail-core.mjs?v=diamond1205';
 import {mountPhotoGallery} from './photo-gallery.mjs?v=framing1129';
 import {loadAttributeOverrides,applyAttributeOverrides,appendAttributeLink} from './attribute-client.mjs?v=traits1129';
-import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,facetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=traits1129';
+import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,facetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=diamond1205';
 
 import {SELECTIONS,showcase,promotionInfo,defaultPromotionOrder} from './promotion-core.mjs?v=stock1123';
 import {campaignDay,validateCampaign,withCampaign} from './campaign-core.mjs?v=1111-2026';
@@ -127,9 +127,11 @@ function renderFilters(counts,host,mobile=false) {
 }
 function render() {
   $('retail-banner-title').textContent=retailBanner();
+  if(!$('discount-filter').querySelector('[value="30"]')){const option=el('option','','−30%');option.value='30';$('discount-filter').append(option);}
   $('discount-filter').value=state.discount||'';
-  const sale50Available=isSale50Day()&&items.some(item=>retailOffer(item,{discount:'50'}).eligible>0);
+  const sale50Available=items.some(item=>retailOffer(item,{discount:'50'}).eligible>0);
   $('sale50-picks').hidden=!sale50Available;
+  if(items.some(item=>diamondPercent(item)===50))$('sale50-picks').textContent='Бриллианты −50%';
   $('sale50-picks').setAttribute('aria-pressed',String(state.discount==='50'));
   $('sale50-picks').classList.toggle('is-active',state.discount==='50');
   for(const key of ['rubMin','rubMax'])if(document.activeElement!==$(key))$(key).value=state[key]||'';
@@ -256,12 +258,14 @@ function card(item) {
   else amount.append(el('strong','',item.units?'Цена от — уточняется':'Ещё не в наличии'));
   heading.append(amount);body.append(heading,tags);selectionEditor.appendButton(body,item);if(!clientView){appendPhotoUploadLink(body,item.art,item.marka);appendAttributeLink(body,item.art,item.marka);}
   const stickers=el('div','photo-stickers');if(offer.gramRate&&offer.gramRate!==12000)stickers.append(el('span','photo-sticker',gramLabel(offer.gramRate)));
+  if(offer.discounts?.includes(30))stickers.append(el('span','photo-sticker sale50-sticker','−30%'));
   if(offer.discounts?.includes(50))stickers.append(el('span','photo-sticker sale50-sticker','−50%'));
   const titles={'Вернулись в наличие':'Снова в наличии','Пополнили размеры':'Поступили размеры','11.11':item.campaign?`11.11 · −${item.campaign.discount_percent}%`:'11.11'};
   const colors={'11.11':'campaign1111','Хит':'hit','Хит месяца':'hit','Новинка':'new','Новинка месяца':'new','Последнее поступление':'new','Вернулись в наличие':'returned','Пополнили размеры':'sizes','Скоро в продаже':'coming'};
   for(const label of item.promotions?.tags||[])stickers.append(el('span','photo-sticker '+(colors[label]||''),titles[label]||label));
   visual.append(stickers);
-  if(offer.discounts?.includes(50))body.append(el('p','campaign-detail','Избранные изделия −50% от полной ПРЦ · 27–29 ноября включительно. Скидки не суммируются. Точный процент указан у каждого изделия.'));
+  if(diamondPercent(item)!==null)body.append(el('p','campaign-detail',`Бриллианты, включая синтетические: −${diamondPercent(item)}% от полной ПРЦ · 5–6 декабря включительно. Скидки не суммируются.`));
+  else if(offer.discounts?.includes(50))body.append(el('p','campaign-detail','Избранные изделия −50% от полной ПРЦ · 27–29 ноября включительно. Скидки не суммируются. Точный процент указан у каждого изделия.'));
   if(item.campaign){const end=item.campaign.ends_on.split('-').reverse().join('.');body.append(el('p','campaign-detail',`Скидка от ПРЦ: ${item.campaign.discount_percent}%. По ${end} включительно. Обычные 20% не суммируются.`));}
   if(item.promotions?.expected_date)body.append(el('p','insertion','Ожидается: '+item.promotions.expected_date));
   else if(item.promotions?.tags.includes('Скоро в продаже'))body.append(el('p','insertion','Дата поступления уточняется'));
