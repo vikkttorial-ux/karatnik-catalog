@@ -10,7 +10,7 @@ BASE = '/karatnik-catalog/showcase/'
 SOURCE = 'https://karatnik-product-photos.workspace-903713.chatgpt.site/api/showcase'
 HASH = re.compile(r'^[a-f0-9]{64}$')
 PRIVATE = re.compile(r'закуп\w*|себестоим\w*|поставщик\w*|(?:ЮР|УИН|ИНН)\s*[:№-]?\s*\d|sk-proj-', re.I)
-ATTRS = {'Металл','Проба','Цвет металла','Вставки','Исполнение','Плетение / вид','Тип замка','Стиль / коллекция','Толщина / ширина','Цвет вставок','Огранка'}
+ATTRS = {'Металл','Проба','Цвет металла','Вставки','Исполнение','Плетение / вид','Тип замка','Стиль / коллекция','Толщина / ширина','Цвет вставок','Огранка','Повод','Для кого'}
 FACETS = {'assay','color','stones','construction','brand','weave','lock','style','thickness','stoneColor','cut'}
 
 def only(value, allowed):
@@ -60,11 +60,12 @@ def validate(data):
             if u not in p['photos'] or set(pos)!={'x','y'} or any(type(v) not in [int,float] or not math.isfinite(v) or not 0<=v<=100 for v in pos.values()): raise ValueError('Invalid framing')
         if not isinstance(p.get('variants'),list) or not p['variants']: raise ValueError('No units')
         for v in p['variants']:
-            only(v,{'id','size','grams','price','facets','attributes','baseAmount','discount','store','copy'})
+            only(v,{'id','size','grams','price','facets','attributes','baseAmount','discount','store','copy','gramRate'})
+            if v.get('gramRate') is not None and v['gramRate'] not in {8400,9400,11900,12000}: raise ValueError('Unknown gram tariff')
             if not HASH.fullmatch(v.get('id','')): raise ValueError('Invalid unit identity')
             text(v.get('size',''),30)
             if v.get('store','') not in ['', 'Ленинградская, 33','Гостинка']: raise ValueError('Unexpected public store')
-            for key in ['grams','price','baseAmount','discount']:
+            for key in ['grams','price','baseAmount','discount','gramRate']:
                 n=v.get(key)
                 if n is not None and (type(n) not in [int,float] or not math.isfinite(n) or not 0<=n<=1e9): raise ValueError('Invalid unit value')
             only(v.get('attributes',{}),ATTRS)
@@ -157,3 +158,4 @@ def build(site,cache,client,fixture=None):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--site',type=Path,default=Path('site'));parser.add_argument('--cache',type=Path,default=Path('refresh-cache/showcase-images'));parser.add_argument('--client',type=Path,default=Path('refresh/showcase-client/dist'));parser.add_argument('--fixture');args=parser.parse_args();build(args.site,args.cache,args.client,args.fixture)
+

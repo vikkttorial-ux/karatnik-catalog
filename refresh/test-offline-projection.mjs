@@ -1,3 +1,4 @@
+import {gramRate,gramAmount} from './catalog-assets/gram-sale-core.mjs';
 import assert from 'node:assert/strict';import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import {spawnSync} from 'node:child_process';import {fileURLToPath,pathToFileURL} from 'node:url';
 const modulePath=process.env.SHOWCASE_PROJECTION_MODULE?pathToFileURL(path.resolve(process.env.SHOWCASE_PROJECTION_MODULE)):new URL('./public-showcase-projection.mjs',import.meta.url);
 const {projectShowcase}=await import(modulePath.href);
@@ -9,3 +10,4 @@ const root=await fs.mkdtemp(path.join(os.tmpdir(),'karatnik-offline-projection-'
  const result=JSON.parse(await fs.readFile(out,'utf8'));assert.equal(result.generatedAt,source.generated_at);assert.notEqual(result.products[0].variants[0].price,999,'availability and money come from this publication, not the previous live snapshot');assert.deepEqual(result.products[0].photos,[],'hidden customer photos are never restored by source fallback');assert.equal(result.products[0].variants[0].copy.description,'Подарок');assert.ok(!JSON.stringify(result).includes('RAW-UNIT'));
 }finally{if(!path.resolve(root).startsWith(path.resolve(os.tmpdir())+path.sep))throw Error('Unsafe test cleanup');await fs.rm(root,{recursive:true,force:true});}
 console.log('Same-cycle public inventory, current retail calculation, hidden-photo preservation, approved copy and opaque unit identifiers passed');
+

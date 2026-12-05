@@ -7,7 +7,7 @@ import {createSelectionEditor} from './selection-ui.mjs?v=sale1127';
 import {decodeSelection,selectionContains} from './selection-core.mjs?v=sale1127';
 import {validateSets,attachSets,relatedSets,setLink,setKey} from './set-core.mjs?v=inline1129';
 import {clientSelectionUrl} from './share-core.mjs?v=sale1127';
-import {retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay} from './retail-core.mjs?v=selected1127';
+import {gramRate,gramLabel,gramPriority,retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay} from './retail-core.mjs?v=gram1205';
 import {mountPhotoGallery} from './photo-gallery.mjs?v=framing1129';
 import {loadAttributeOverrides,applyAttributeOverrides,appendAttributeLink} from './attribute-client.mjs?v=traits1129';
 import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,facetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=traits1129';
@@ -138,7 +138,7 @@ function render() {
   // Запоминаем контейнер до замены элементов для клавиатурной навигации.
   const focusHost=oldFocus?.closest('#mobile-filters,#desktop-filters,#types')?.id;
   const focusKey=oldFocus?.dataset.key,focusValue=oldFocus?.dataset.value;
-  filtered=defaultPromotionOrder(filterItems(items,state),state);
+  filtered=defaultPromotionOrder(filterItems(items,state),state);if(!state.q)filtered.sort((a,b)=>gramPriority(a)-gramPriority(b));
   const counts=Object.fromEntries(FILTER_KEYS.map(key=>[key,facetCounts(items,state,key)]));
   const isRing=state.tip==='Кольцо';
   $('ring-kind-filter').hidden=!isRing;
@@ -252,10 +252,10 @@ function card(item) {
     item.cvet?{label:labelFor('cvet',item.cvet)}:null,item.polnpust?{label:item.polnpust}:null,item.kamni?{label:item.kamni==='Не определено'?'Камни не определены':item.kamni}:null];
   for(const tag of tagValues.filter(Boolean)) tags.append(el('span','tag '+(tag.style||''),tag.label));
   const offer=retailOffer(item,state),amount=el('div','retail-offer');
-  if(offer.amount!==null){amount.append(el('strong','',`Цена от ${rubles(offer.amount)}`));amount.append(el('del','',rubles(offer.prc)),el('span','retail-discount',`−${offer.percent}% от ПРЦ`));if(offer.known<offer.total)amount.append(el('small','',`ПРЦ указана для ${offer.known} из ${offer.total} изделий; остальные уточняйте`));}
+  if(offer.amount!==null){amount.append(el('strong','',`Цена от ${rubles(offer.amount)}`));if(offer.gramRate)amount.append(el('span','retail-discount',gramLabel(offer.gramRate)+' · до 6 декабря'));else amount.append(el('del','',rubles(offer.prc)),el('span','retail-discount',`−${offer.percent}% от ПРЦ`));if(offer.known<offer.total)amount.append(el('small','',`ПРЦ указана для ${offer.known} из ${offer.total} изделий; остальные уточняйте`));}
   else amount.append(el('strong','',item.units?'Цена от — уточняется':'Ещё не в наличии'));
   heading.append(amount);body.append(heading,tags);selectionEditor.appendButton(body,item);if(!clientView){appendPhotoUploadLink(body,item.art,item.marka);appendAttributeLink(body,item.art,item.marka);}
-  const stickers=el('div','photo-stickers');
+  const stickers=el('div','photo-stickers');if(offer.gramRate)stickers.append(el('span','photo-sticker',gramLabel(offer.gramRate)));
   if(offer.discounts?.includes(50))stickers.append(el('span','photo-sticker sale50-sticker','−50%'));
   const titles={'Вернулись в наличие':'Снова в наличии','Пополнили размеры':'Поступили размеры','11.11':item.campaign?`11.11 · −${item.campaign.discount_percent}%`:'11.11'};
   const colors={'11.11':'campaign1111','Хит':'hit','Хит месяца':'hit','Новинка':'new','Новинка месяца':'new','Последнее поступление':'new','Вернулись в наличие':'returned','Пополнили размеры':'sizes','Скоро в продаже':'coming'};
@@ -306,7 +306,7 @@ function card(item) {
         const display=entry.code?(codeNumber(entry.code)||entry.code):'Код неизвестен';
         const code=el('span','unit-code',display);code.title=entry.code||'Код неизвестен';
         const facts=formatUnitDetails(entry),values=el('span','unit-code-values');
-        const payable=discountedRubles(entry,item);if(payable!==null)values.append(el('span','unit-code-payable',rubles(payable)+' · −'+retailPercent(item,new Date(),entry)+'%'));
+        const payable=discountedRubles(entry,item);if(payable!==null)values.append(el('span','unit-code-payable',rubles(payable)+(gramRate(item,entry)?' · '+gramLabel(gramRate(item,entry)):' · −'+retailPercent(item,new Date(),entry)+'%')));
         values.append(el('span','unit-code-grams',facts.grams),el('span','unit-code-prc',facts.prc),el('span','unit-code-size',facts.size.replace(/^Размер (.+)$/,(_,s)=>'Размер '+sizeLabel(s))));
         if(facts.color)values.append(el('span','unit-code-color',facts.color));
         row.append(code,values);list.append(row);
@@ -438,3 +438,4 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&items.len
 
 
 window.addEventListener('karatnik:catalog-updated',async()=>{if(!items.length)return;const pos=window.scrollY;try{const results=await Promise.allSettled([loadAttributeOverrides(),loadConfirmedSets()]);if(results[0].status==='fulfilled')items=items.map(p=>applyAttributeOverrides(p,results[0].value));if(results[1].status==='fulfilled')setsManifest=results[1].value;items=prepareItems(attachSets(items,setsManifest));domains=Object.fromEntries(FILTER_KEYS.map(key=>[key,sortedDomain(key)]));render();requestAnimationFrame(()=>window.scrollTo({top:pos,behavior:'instant'}));console.info('Карточки обновлены');}catch{console.info('Повторите обновление карточек позже');}});
+

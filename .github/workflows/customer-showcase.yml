@@ -45,6 +45,7 @@ jobs:
       - name: Собрать и проверить клиентскую витрину
         run: |
           python -m unittest discover -s refresh -p 'test_offline_showcase.py'
+          node refresh/test-gram-sale.mjs
           node refresh/test-offline-projection.mjs
           node refresh/showcase-client/test_sw.mjs
           node refresh/export-customer-data.mjs site showcase-cache/source.json
@@ -90,3 +91,4 @@ jobs:
         with:
           path: showcase-cache
           key: customer-photos-${{ github.run_id }}-${{ github.run_attempt }}
+

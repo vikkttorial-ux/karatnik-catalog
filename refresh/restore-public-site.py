@@ -55,3 +55,13 @@ if 'href="showcase/"' not in html:
     html = html.replace(anchor, '<a class="workspace-tab" href="showcase/" target="_blank" rel="noopener">Витрина</a>'+anchor, 1)
     index.write_text(html,encoding='utf-8')
 print(json.dumps({'restoredRun':run['id'],'generatedAt':data['generated_at'],'models':len(data['items'])}))
+
+
+# Update only reviewed code; the restored inventory bytes remain pinned.
+for name in ['app.mjs','retail-core.mjs','gram-sale-core.mjs']:
+    import shutil
+    shutil.copyfile(Path('refresh/catalog-assets')/name,Path('site')/name)
+
+html=index.read_text(encoding='utf-8')
+html=re.sub(r'src="app\.mjs(?:\?[^"]*)?"','src="app.mjs?v=gram1205"',html)
+index.write_text(html,encoding='utf-8')

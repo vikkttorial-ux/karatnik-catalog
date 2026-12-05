@@ -16,8 +16,9 @@ export function filterShowcase(products,filters={}){
   });
   if(variants.length)values.push({...p,variants});
  }
- if(sort==='default'){const rank=p=>p.tags?.includes('Последнее поступление')?0:p.tags?.includes('Новинка месяца')?1:p.tags?.includes('Новинка')?2:3;values.sort((a,b)=>Number(!a.variants.some(v=>v.store))-Number(!b.variants.some(v=>v.store))||rank(a)-rank(b));}
+ if(sort==='default'){const rank=p=>p.tags?.includes('Последнее поступление')?0:p.tags?.includes('Новинка месяца')?1:p.tags?.includes('Новинка')?2:3;const offer=p=>{const r=p.variants.map(v=>v.gramRate);return r.includes(8400)?0:r.includes(9400)?1:r.includes(11900)?2:r.includes(12000)?3:4;};values.sort((a,b)=>offer(a)-offer(b)||Number(!a.variants.some(v=>v.store))-Number(!b.variants.some(v=>v.store))||rank(a)-rank(b));}
  if(sort==='price-up')values.sort((a,b)=>(minimumPrice(a)??Infinity)-(minimumPrice(b)??Infinity));
  if(sort==='price-down')values.sort((a,b)=>(minimumPrice(b)??-1)-(minimumPrice(a)??-1));
  return values;
 }
+

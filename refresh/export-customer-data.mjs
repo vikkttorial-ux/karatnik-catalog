@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {gramActive,gramRate,gramAmount} from './catalog-assets/gram-sale-core.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -12,6 +14,10 @@ if(process.env.SHOWCASE_PUBLIC_FIXTURE)live=JSON.parse(await fs.readFile(process
 else{for(let attempt=0;attempt<3;attempt++){try{const r=await fetch('https://karatnik-product-photos.workspace-903713.chatgpt.site/api/showcase',{signal:AbortSignal.timeout(120000)});if(!r.ok)throw Error('Public metadata unavailable');live=await r.json();if(!Array.isArray(live.products)||!live.products.length)throw Error('Empty public metadata');break;}catch(e){if(attempt===2)throw e;}}}
 const projected=await projectShowcase(source,photos,new Date(),extras),byId=new Map(live.products.map(p=>[p.id,p]));
 for(const p of projected.products){const metadata=byId.get(p.id);if(!metadata)continue;for(const key of ['photos','photoKinds','photoPositions','attributes','facets','title','related'])if(Object.hasOwn(metadata,key))p[key]=metadata[key];for(const v of p.variants){const current=metadata.variants.find(unit=>unit.id===v.id);if(current?.copy)v.copy=current.copy;}}
+const rawModels=new Map(source.items.map(p=>[p.art+'|'+p.marka,p]));
+for(const p of projected.products){const item=rawModels.get(p.article+'|'+p.brand);if(!item)continue;const units=new Map(Object.values(item.stock_codes||{}).flat().filter(e=>typeof e.code==='string').map(e=>[createHash('sha256').update(e.code).digest('hex'),e]));for(const v of p.variants){const entry=units.get(v.id);if(!entry)continue;const rate=gramRate(item,entry);if(rate!==null){v.price=gramAmount(entry,item);v.discount=null;v.gramRate=rate;}}}
+if(gramActive())projected.banner='5–6 декабря · выбранные цепи 8 400 ₽/г · двойной ромб 9 400 ₽/г · наши цепи и браслеты 11 900 ₽/г · остальное золото 12 000 ₽/г · серебро −20%';
 if(projected.generatedAt!==source.generated_at)throw Error('Customer and staff inventory versions differ');
 await fs.mkdir(path.dirname(destination),{recursive:true});await fs.writeFile(destination,JSON.stringify(projected));
 console.log(JSON.stringify({models:projected.products.length,units:projected.products.reduce((n,p)=>n+p.variants.length,0),generatedAt:projected.generatedAt,source:'same publication as staff catalog'}));
+
