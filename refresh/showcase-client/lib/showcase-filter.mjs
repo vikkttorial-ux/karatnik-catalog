@@ -1,8 +1,11 @@
-import {FACET_FIELDS,facetValues} from './showcase-facets.mjs';
+import {CUSTOMER_FILTER_FIELDS,facetValues} from './showcase-facets.mjs';
 export function minimumPrice(product){const values=product.variants.map(v=>v.price).filter(v=>typeof v==='number'&&Number.isFinite(v));return values.length?Math.min(...values):null;}
 export function filterShowcase(products,filters={}){
- const {query='',category='',metal='',store='',discount='',size='',budget='',sort='default',withPhoto=true}=filters;
- const words=query.toLocaleLowerCase('ru').trim().split(/\s+/u).filter(Boolean),limit=budget?Number(budget.replace(',','.')):null;
+ const {query='',category='',metal='',store='',discount='',size='',budget='',gramMin='',gramMax='',offer='',sort='default',withPhoto=true}=filters;
+ const normalize=value=>String(value||'').toLocaleLowerCase('ru').replace(/ё/g,'е');
+ const words=normalize(query).trim().split(/\s+/u).filter(w=>w&&!['с','со','из','и'].includes(w)).map(w=>/^бриллиант\p{L}*$/u.test(w)?'бриллиант':/^фианит\p{L}*$/u.test(w)?'фианит':w),limit=budget?Number(String(budget).replace(',','.')):null;
+ const bound=v=>v===''||v===null||v===undefined?null:Number(String(v).replace(',','.')),minGrams=bound(gramMin),maxGrams=bound(gramMax);
+ if([minGrams,maxGrams].some(v=>v!==null&&(!Number.isFinite(v)||v<0))||minGrams!==null&&maxGrams!==null&&minGrams>maxGrams)return [];
  if(limit!==null&&(!Number.isFinite(limit)||limit<0))return [];
  const values=[];
  for(const p of products){
@@ -10,8 +13,10 @@ export function filterShowcase(products,filters={}){
   const base=[p.title,p.article,p.brand,...Object.values(p.attributes)].join(' ').toLocaleLowerCase('ru');
   const variants=p.variants.filter(v=>{
    if(size&&v.size!==size||store&&v.store!==store||discount&&String(v.discount)!==String(discount)||limit!==null&&(v.price===null||v.price>limit))return false;
-   if(FACET_FIELDS.some(({key})=>filters[key]&&!facetValues(p,v,key).includes(filters[key])))return false;
-   const text=[base,v.copy?.title,v.copy?.description,...(v.copy?.searchTags||[])].filter(Boolean).join(' ').toLocaleLowerCase('ru');
+   if(offer&&String(v.gramRate)!==String(offer))return false;
+   if((minGrams!==null||maxGrams!==null)&&(typeof v.grams!=='number'||!Number.isFinite(v.grams)||v.grams<=0||minGrams!==null&&v.grams<minGrams||maxGrams!==null&&v.grams>maxGrams))return false;
+   if(CUSTOMER_FILTER_FIELDS.some(({key})=>filters[key]&&!facetValues(p,v,key).includes(filters[key])))return false;
+   const text=normalize([base,...facetValues(p,v,'stones'),v.copy?.title,v.copy?.description,...(v.copy?.searchTags||[])].filter(Boolean).join(' '));
    return words.every(word=>text.includes(word));
   });
   if(variants.length)values.push({...p,variants});
