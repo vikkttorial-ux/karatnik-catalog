@@ -18,7 +18,7 @@ class AnalyticsIdentity(unittest.TestCase):
    root=Path(folder);owner=root/'outputs/owner-dashboard';cat=root/'outputs/karatnik-catalog';work=root/'work'
    for p in (owner,cat,work):p.mkdir(parents=True)
    for name in ('catalog.py','stock_snapshot.py','descriptive_fields.py'):shutil.copy2(HERE/name,cat/name)
-   for name in ('build_analytics.py','build_marketing.py'):shutil.copy2(HERE/'builders'/name,owner/name)
+   for name in ('build_analytics.py','build_marketing.py','sales_enrichment.py'):shutil.copy2(HERE/'builders'/name,owner/name)
    for path,data in [(cat/'config.json',config),(owner/'stock.json',stock),(owner/'data.json',{'items':[],'read_at':'2026-11-29T00:00:00Z'}),(work/'source-sept21.json',{'values':rows,'read_at':'2026-11-29T00:00:00Z'}),(work/'owner-store-sales-v2.json',{'sources':[]})]:
     path.write_text(json.dumps(data,ensure_ascii=False),encoding='utf8')
    result=subprocess.run([sys.executable,str(owner/'build_analytics.py')],capture_output=True,text=True)

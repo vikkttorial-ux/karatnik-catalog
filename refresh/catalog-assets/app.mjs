@@ -380,12 +380,13 @@ $('share-selection').addEventListener('click',async()=>{
  await sendClientUrl(clientSelectionUrl(state,location.href));
 });
 async function sendClientUrl(url){
- url=shareUrlWithDiscount(url);
- let message='';
- if(navigator.share){try{await navigator.share({title:'Каратник — подборка украшений',text:'Подборка украшений по вашим пожеланиям',url});message='Подборка передана для отправки';}catch(error){if(error.name==='AbortError')return;}}
- if(!message){try{await navigator.clipboard.writeText(url);message='Ссылка для клиента скопирована — вставьте её в сообщение';}catch{$('share-url').value=url;$('share-dialog').showModal();$('share-url').select();return;}}
- $('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4500);
-
+ const selectedUrl=new URL(url,location.href);
+ const models=selectedUrl.searchParams.has('picks')?decodeSelection(selectedUrl.searchParams.get('picks')):filtered;
+ if(!models.length||models.length>50){$('toast').textContent='Выберите от 1 до 50 украшений для клиента';$('toast').hidden=false;return;}
+ const pairs=models.map(p=>({art:p.art,brand:p.marka}));
+ const encoded=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(pairs)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const target=new URL('/share','https://karatnik-product-photos.workspace-903713.chatgpt.site');target.searchParams.set('models',encoded);
+ location.assign(target.href);
 }
 $('close-share').addEventListener('click',()=>$('share-dialog').close());
 $('copy-share').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('share-url').value);$('share-copy-result').textContent='Скопировано. Вставьте ссылку в сообщение клиенту.';}catch{$('share-url').select();$('share-copy-result').textContent='Скопируйте выделенную ссылку сочетанием Ctrl+C или долгим нажатием.';}});
@@ -442,4 +443,3 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&items.len
 
 
 window.addEventListener('karatnik:catalog-updated',async()=>{if(!items.length)return;const pos=window.scrollY;try{const results=await Promise.allSettled([loadAttributeOverrides(),loadConfirmedSets()]);if(results[0].status==='fulfilled')items=items.map(p=>applyAttributeOverrides(p,results[0].value));if(results[1].status==='fulfilled')setsManifest=results[1].value;items=prepareItems(attachSets(items,setsManifest));domains=Object.fromEntries(FILTER_KEYS.map(key=>[key,sortedDomain(key)]));render();requestAnimationFrame(()=>window.scrollTo({top:pos,behavior:'instant'}));console.info('Карточки обновлены');}catch{console.info('Повторите обновление карточек позже');}});
-
