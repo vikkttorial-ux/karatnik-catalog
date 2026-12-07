@@ -23,3 +23,7 @@ assert.equal(gramRate({...item,art:'B',char2:'Ромб_дв'},null,'2026-12-05',
 assert.equal(gramRate({...item,art:'B',char2:'Ромб_тр'},null,'2026-12-05',event),12000);
 assert.equal(gramRate({...item,art:'B',char2:'Ромб_дв; Крупные'},null,'2026-12-05',event),9400);
 console.log('PASS: tier precedence, article+brand identity, grams-only arithmetic, missing weights, silver exclusion, six unique selections and Moscow expiry.');
+
+assert.equal(gramActive('2027-01-15',{...event,ends:null}),true);
+assert.equal(gramActive('2026-12-04',{...event,ends:null}),false);
+assert.equal(gramActive('2027-01-15',{...event,ends:null,enabled:false}),false);

@@ -23,7 +23,6 @@ export default function Showcase(){
  const [offline,setOffline]=useState(!navigator.onLine);const loading=useRef(false);
  const noticeTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [retailClock,setRetailClock]=useState(0);
- useEffect(()=>{const delay=Date.parse('2026-12-06T21:00:00Z')-Date.now()+1;if(delay<=0)return;const timer=setTimeout(()=>setRetailClock(Date.now()),delay);return()=>clearTimeout(timer);},[]);
  const retailData=useMemo(()=>currentRetail(data),[data,retailClock]);
  const products:any[]=retailData?.products||[];
  function notify(text:string){setToast(text);if(noticeTimer.current)clearTimeout(noticeTimer.current);noticeTimer.current=setTimeout(()=>setToast(''),4500);}

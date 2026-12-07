@@ -1,10 +1,10 @@
-export const GRAM_EVENT={starts:'2026-12-05',ends:'2026-12-06',selected:[{"art": "ЦПРМ20512040", "brand": "Каратов"}, {"art": "ЦРМ20512035", "brand": "Каратов"}, {"art": "ЦПЛВ10512040", "brand": "Каратов"}, {"art": "ЦППН20412040", "brand": "Каратов"}, {"art": "ЦПН20412015", "brand": "Каратов"}, {"art": "ЦПН20412020", "brand": "Каратов"}],enabled:true};
+export const GRAM_EVENT={starts:'2026-12-05',ends:null,selected:[{"art": "ЦПРМ20512040", "brand": "Каратов"}, {"art": "ЦРМ20512035", "brand": "Каратов"}, {"art": "ЦПЛВ10512040", "brand": "Каратов"}, {"art": "ЦППН20412040", "brand": "Каратов"}, {"art": "ЦПН20412015", "brand": "Каратов"}, {"art": "ЦПН20412020", "brand": "Каратов"}],enabled:true};
 const formatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'});
 const normalize=v=>String(v||'').normalize('NFC').replace(/\s+/gu,'').toLocaleLowerCase('ru');
 const key=(art,brand)=>normalize(art)+'|'+normalize(brand);
 const gold=new Set(['375','500','583','585','750','958','999']);
 export function gramDay(now=new Date()){return typeof now==='string'?now:formatter.format(now);}
-export function gramActive(now=new Date(),event=GRAM_EVENT){const day=gramDay(now);return event.enabled===true&&event.selected?.length===6&&new Set(event.selected.map(p=>key(p.art,p.brand))).size===6&&day>=event.starts&&day<=event.ends;}
+export function gramActive(now=new Date(),event=GRAM_EVENT){const day=gramDay(now);return event.enabled===true&&event.selected?.length===6&&new Set(event.selected.map(p=>key(p.art,p.brand))).size===6&&day>=event.starts&&(event.ends===null||day<=event.ends);}
 const strings=value=>Array.isArray(value)?value.filter(v=>typeof v==='string'):typeof value==='string'?[value]:[];
 export function hasDiamonds(item,entry=null){
  const facts=[...strings(item.kamni),...strings(item.vstavka),...strings(item.details?.main_stone),...strings(item.details?.vstavka),...strings(item.details?.catalog_stone_types),...strings(item.attributes?.Вставки),...strings(item.facets?.stones),...strings(entry?.vstavka),...strings(entry?.attributes?.Вставки)];
