@@ -5,7 +5,7 @@ function init(){
  window.__karatnikInlineEditor=true;
  let logged=false,ready=false,product=null,focusBefore=null,frame,dialog,dirty=false;
  const button=document.createElement('button');button.type='button';button.className='ce-entry';button.textContent='Вход сотрудника';
- const styles=document.createElement('link');styles.rel='stylesheet';styles.href=new URL('./inline-editor.css?v=inline1129',import.meta.url).href;document.head.append(styles);
+ const styles=document.createElement('style');styles.textContent='.ce-entry,.ce-card-edit{min-height:40px;padding:9px 12px;border:1px solid #620f0b;border-radius:7px;background:#fff9ee;color:#620f0b;cursor:pointer;font:14px Arial,sans-serif;margin:6px}.ce-entry{margin-left:auto}.ce-overlay{width:min(1050px,96vw);height:94dvh;max-width:none;max-height:96dvh;border:1px solid #d8c9ba;padding:0;border-radius:12px;overflow:hidden;background:white}.ce-overlay::backdrop{background:#20150fb8}.ce-overlay-head{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:10px 16px;background:#f5eee4;color:#620f0b;font:15px Arial,sans-serif}.ce-overlay-head button{min-height:40px;background:white;color:#620f0b;border:1px solid #cbb8a0;border-radius:6px;padding:6px 12px;cursor:pointer}.ce-overlay iframe{width:100%;height:calc(100% - 62px);border:0;background:white}.ce-editor-slot:empty{display:none}@media(max-width:600px){.ce-overlay{width:100vw;height:100dvh;max-height:100dvh;border-radius:0}.ce-entry{font-size:12px}}';document.head.append(styles);
  function send(message){if(frame&&ready)frame.contentWindow.postMessage(message,PORTAL);}
  function defaultProduct(){const key=new URLSearchParams(location.search).get('product');return /^[a-f0-9]{64}$/.test(key||'')?{key}:null;}
  function open(target=null){
@@ -14,8 +14,9 @@ function init(){
   if(!dialog.open)dialog.showModal();send({type:'karatnik-editor-open',product});
  }
  button.onclick=()=>open();
+ const bulkButton=document.createElement('button');bulkButton.type='button';bulkButton.className='ce-card-edit';bulkButton.textContent='Разметить категорию';bulkButton.onclick=()=>open({bulk:true});
  function attach(){
-  const header=document.querySelector('.sc-header-actions')||document.querySelector('header');if(header&&!button.isConnected)header.append(button);
+  const header=document.querySelector('.sc-header-actions')||document.querySelector('header');if(header&&!button.isConnected)header.append(button);if(header&&logged&&!bulkButton.isConnected)header.append(bulkButton);if(!logged)bulkButton.remove();
   document.querySelectorAll('[data-editor-art][data-editor-brand],article.card[data-art][data-brand],[data-editor-key]').forEach(slot=>{
    if(!logged){slot.querySelectorAll(':scope > .ce-card-edit').forEach(b=>b.remove());return;}if(slot.querySelector(':scope > .ce-card-edit'))return;
    const data=slot.dataset,target=data.editorKey?{key:data.editorKey}:{art:data.editorArt||data.art,brand:data.editorBrand||data.brand};if(!target.key&&(!target.art||!target.brand))return;
