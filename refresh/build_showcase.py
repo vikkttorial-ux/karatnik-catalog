@@ -61,7 +61,7 @@ def validate(data):
         if not isinstance(p.get('variants'),list) or not p['variants']: raise ValueError('No units')
         for v in p['variants']:
             only(v,{'id','size','grams','price','facets','attributes','baseAmount','discount','store','copy','gramRate','offerEndsOn'})
-            if 'offerEndsOn' in v and v['offerEndsOn'] != '2026-12-06': raise ValueError('Unknown retail offer expiry')
+            if 'offerEndsOn' in v and v['offerEndsOn'] not in (None, '2026-12-06'): raise ValueError('Unknown retail offer expiry')
             if v.get('gramRate') is not None and v['gramRate'] not in {8400,9400,11900,12000}: raise ValueError('Unknown gram tariff')
             if not HASH.fullmatch(v.get('id','')): raise ValueError('Invalid unit identity')
             text(v.get('size',''),30)
