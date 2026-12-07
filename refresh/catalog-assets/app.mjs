@@ -10,7 +10,7 @@ import {clientSelectionUrl} from './share-core.mjs?v=sale1127';
 import {gramRate,gramLabel,gramPriority,retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay,diamondPercent} from './retail-core.mjs?v=diamond1205';
 import {mountPhotoGallery} from './photo-gallery.mjs?v=framing1129';
 import {loadAttributeOverrides,applyAttributeOverrides,appendAttributeLink} from './attribute-client.mjs?v=traits1129';
-import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,facetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=diamond1205';
+import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,allFacetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=speed1207';
 
 import {SELECTIONS,showcase,promotionInfo,defaultPromotionOrder} from './promotion-core.mjs?v=stock1123';
 import {campaignDay,validateCampaign,withCampaign} from './campaign-core.mjs?v=1111-2026';
@@ -141,7 +141,7 @@ function render() {
   const focusHost=oldFocus?.closest('#mobile-filters,#desktop-filters,#types')?.id;
   const focusKey=oldFocus?.dataset.key,focusValue=oldFocus?.dataset.value;
   filtered=defaultPromotionOrder(filterItems(items,state),state);if(!state.q)filtered.sort((a,b)=>gramPriority(a)-gramPriority(b));
-  const counts=Object.fromEntries(FILTER_KEYS.map(key=>[key,facetCounts(items,state,key)]));
+  const counts=allFacetCounts(items,state,filtered);
   const isRing=state.tip==='Кольцо';
   $('ring-kind-filter').hidden=!isRing;
   $('wedding-filters').hidden=!(isRing&&state.char2==='Обручальное');
@@ -337,19 +337,19 @@ function updateFreshness() {
 async function load() {
   if(loading) return;loading=true;$('loading-panel').hidden=false;$('error-panel').hidden=true;
   try {
-    const [response,setResponse,promoResponse,campaignResponse]=await Promise.all([
+    const photoSnapshot=loadApprovedPhotos(); const [response,setResponse,promoResponse,campaignResponse]=await Promise.all([
       fetch('./data.json',{cache:'no-cache'}),fetch('./sets.json',{cache:'no-cache'}),
       fetch('./promotions.json',{cache:'no-cache'}),fetch('./campaign-1111.json',{cache:'no-store'})
     ]);
     if(!response.ok) throw new Error('Не удалось прочитать данные');
     const data=validateData(await response.json());
-    if(!setResponse.ok)throw Error('Комплекты недоступны');setsManifest=validateSets(await setResponse.json());try{setsManifest=await loadConfirmedSets();}catch{/* The last published confirmed source remains available. */}
-    if(!promoResponse.ok)throw Error('Подборки недоступны');let promotions=await promoResponse.json();try{promotions=await loadLivePromotions(data,promotions);}catch(e){const warning=el('p','no-sizes',e.message);$('results').prepend(warning);}
+    if(!setResponse.ok)throw Error('Комплекты недоступны');setsManifest=validateSets(await setResponse.json());
+    if(!promoResponse.ok)throw Error('Подборки недоступны');const promotions=await promoResponse.json();
     if(!campaignResponse.ok)throw Error('Условия акции недоступны');campaignManifest=validateCampaign(await campaignResponse.json());lastCampaignDay=campaignDay();
-    let attributeOverrides=new Map();try{attributeOverrides=await loadAttributeOverrides();}catch(e){const warning=el('p','no-sizes',e.message);$('results').prepend(warning);}
-    generatedAt=data.generated_at;approvedPhotos=await loadApprovedPhotos();items=prepareItems(showcase(data,promotions).items.map(source=>{const p=applyAttributeOverrides(source,attributeOverrides);const photoCandidate=approvedPhotos.get(photoPair(p.art,p.marka));const approved=photoCandidate&&(!p.photoVersionAt||!photoCandidate.updatedAt||Date.parse(photoCandidate.updatedAt)>Date.parse(p.photoVersionAt))?photoCandidate:null;return withCampaign({...p,...(approved?{photo:approved.url,photoFallback:p.photo,photoSource:'approved',photoGallery:[...(approved.photos||[]),...(p.photoGallery||[])]}:{}),promotions:promotionInfo(p,promotions)},campaignManifest);}));
+    const attributeOverrides=new Map();
+    generatedAt=data.generated_at;approvedPhotos=await photoSnapshot;items=prepareItems(showcase(data,promotions).items.map(source=>{const p=applyAttributeOverrides(source,attributeOverrides);const photoCandidate=approvedPhotos.get(photoPair(p.art,p.marka));const approved=photoCandidate&&(!p.photoVersionAt||!photoCandidate.updatedAt||Date.parse(photoCandidate.updatedAt)>Date.parse(p.photoVersionAt))?photoCandidate:null;return withCampaign({...p,...(approved?{photo:approved.url,photoFallback:p.photo,photoSource:'approved',photoGallery:[...(approved.photos||[]),...(p.photoGallery||[])]}:{}),promotions:promotionInfo(p,promotions)},campaignManifest);}));
     items=prepareItems(attachSets(items,setsManifest));domains=Object.fromEntries(FILTER_KEYS.map(key=>[key,sortedDomain(key)]));
-    $('search').value=state.q;updateFreshness();render();if(returningCatalog){while(shown<Math.min(returningCatalog.shown,filtered.length))appendCards();requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:returningCatalog.scrollY,behavior:'instant'})));}void refreshApprovedPhotos();
+    $('search').value=state.q;updateFreshness();render();if(returningCatalog){while(shown<Math.min(returningCatalog.shown,filtered.length))appendCards();requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:returningCatalog.scrollY,behavior:'instant'})));}setTimeout(()=>void refreshLiveEnrichments(data,promotions),250);
     $('search').disabled=false;$('open-filters').disabled=false;$('share-selection').disabled=false;
     const withoutPhoto=items.filter(item=>!hasProductPhoto(item)).length;
     $('footer').textContent=`Источник: Товар_Каратник · Исходники. Дата обновления — в фильтрах каталога. Без фото: ${number.format(withoutPhoto)} из ${number.format(items.length)}.`;
@@ -437,9 +437,24 @@ const backbar=el('div','catalog-backbar'),back=button('','Назад',()=>{const
 
 function refreshRetailDay(){const day=retailDay();setTimeout(()=>{if(items.length)render();refreshRetailDay();},Math.max(250,Date.parse(day+'T21:00:00Z')-Date.now()+250));}
 refreshRetailDay();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&items.length)render();});
+let visibleRetailDay=retailDay();document.addEventListener('visibilitychange',()=>{const day=retailDay();if(!document.hidden&&items.length&&day!==visibleRetailDay){visibleRetailDay=day;render();}});
 
 
 
 
-window.addEventListener('karatnik:catalog-updated',async()=>{if(!items.length)return;const pos=window.scrollY;try{const results=await Promise.allSettled([loadAttributeOverrides(),loadConfirmedSets()]);if(results[0].status==='fulfilled')items=items.map(p=>applyAttributeOverrides(p,results[0].value));if(results[1].status==='fulfilled')setsManifest=results[1].value;items=prepareItems(attachSets(items,setsManifest));domains=Object.fromEntries(FILTER_KEYS.map(key=>[key,sortedDomain(key)]));render();requestAnimationFrame(()=>window.scrollTo({top:pos,behavior:'instant'}));console.info('Карточки обновлены');}catch{console.info('Повторите обновление карточек позже');}});
+window.addEventListener('karatnik:catalog-updated',async()=>{++liveEnrichmentVersion;if(!items.length)return;const pos=window.scrollY;try{const results=await Promise.allSettled([loadAttributeOverrides(),loadConfirmedSets()]);if(results[0].status==='fulfilled')items=items.map(p=>applyAttributeOverrides(p,results[0].value));if(results[1].status==='fulfilled')setsManifest=results[1].value;items=prepareItems(attachSets(items,setsManifest));domains=Object.fromEntries(FILTER_KEYS.map(key=>[key,sortedDomain(key)]));render();requestAnimationFrame(()=>window.scrollTo({top:pos,behavior:'instant'}));console.info('Карточки обновлены');}catch{console.info('Повторите обновление карточек позже');}});
+
+
+let liveEnrichmentVersion=0;
+async function refreshLiveEnrichments(data,publishedPromotions){
+ const version=++liveEnrichmentVersion;photoRefreshBusy=true;
+ const [sets,labels,traits,photos]=await Promise.allSettled([loadConfirmedSets(),loadLivePromotions(data,publishedPromotions),loadAttributeOverrides(),loadApprovedPhotos({live:true})]);
+ photoRefreshBusy=false;if(version!==liveEnrichmentVersion)return;
+ let changed=false;
+ if(sets.status==='fulfilled'){setsManifest=sets.value;changed=true;}
+ if(labels.status==='fulfilled'){items=items.map(p=>({...p,promotions:promotionInfo(p,labels.value)}));changed=true;}
+ if(traits.status==='fulfilled'){items=items.map(p=>applyAttributeOverrides(p,traits.value));changed=true;}
+ if(photos.status==='fulfilled'&&photos.value.size){approvedPhotos=photos.value;items=items.map(p=>{const approved=approvedPhotos.get(photoPair(p.art,p.marka));return approved&&(!p.photoVersionAt||!approved.updatedAt||Date.parse(approved.updatedAt)>Date.parse(p.photoVersionAt))?{...p,photo:approved.url,photoFallback:p.photoFallback||p.photo,photoSource:'approved',photoGallery:[...(approved.photos||[]),...(p.photoGallery||[])]}:p;});changed=true;}
+ if(changed){items=prepareItems(attachSets(items,setsManifest));domains=Object.fromEntries(FILTER_KEYS.map(key=>[key,sortedDomain(key)]));const oldShown=shown,oldY=window.scrollY;render();while(shown<Math.min(oldShown,filtered.length))appendCards();requestAnimationFrame(()=>window.scrollTo({top:oldY,behavior:'instant'}));}
+ for(const result of [labels,traits])if(result.status==='rejected'){const warning=el('p','no-sizes',result.reason?.message||'Показана последняя подтверждённая публикация.');$('results').prepend(warning);}
+}

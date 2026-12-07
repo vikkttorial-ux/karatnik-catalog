@@ -33,6 +33,7 @@ function init(){
  });
  document.addEventListener('click',event=>{const a=event.target.closest?.('a');if(!a)return;let u;try{u=new URL(a.href);}catch{return;}if(u.origin!==PORTAL||u.pathname!=='/attributes')return;const card=a.closest('[data-art][data-brand]'),key=u.searchParams.get('product');if(!card&&!key)return;event.preventDefault();event.stopImmediatePropagation();open(card?{art:card.dataset.art,brand:card.dataset.brand}:{key});},true);
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
- let pending=false;new MutationObserver(()=>{if(pending)return;pending=true;queueMicrotask(()=>{pending=false;attach();});}).observe(document.body,{childList:true,subtree:true});attach();
+ let pending=false;new MutationObserver(()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;attach();});}).observe(document.body,{childList:true,subtree:true});attach();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+

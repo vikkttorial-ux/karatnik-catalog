@@ -1,0 +1,16 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+import {prepareItems,blankState,facetCounts,allFacetCounts,FILTER_KEYS} from './catalog-assets/catalog-core.mjs';
+const data=JSON.parse(fs.readFileSync('site/data.json','utf8')),items=prepareItems(data.items);
+for(const extra of [{},{q:'кольцо'},{tip:'Кольцо',size:'17'},{tip:'Серьги',proba:'585',photo:'С фото'},{char2:'Детское',q:'серьги'},{rubMin:'10000',rubMax:'40000',tip:'Кольцо'}]){const state={...blankState(),...extra},counts=allFacetCounts(items,state);for(const k of FILTER_KEYS)assert.deepEqual([...counts[k]].sort(),[...facetCounts(items,state,k)].sort(),k);}
+const source=fs.readFileSync('refresh/catalog-assets/app.mjs','utf8'),load=source.slice(source.indexOf('async function load() {'),source.indexOf("for(const key of ['rubMin'",source.indexOf('async function load() {'))),live=source.slice(source.indexOf('let liveEnrichmentVersion=0;'));
+const nodes=new Map(),timers=[],calls=[],releases={};let renders=0;
+const c={loading:false,items:[],domains:{},filtered:[],shown:48,approvedPhotos:new Map(),setsManifest:{},campaignManifest:{},generatedAt:'',state:{q:''},returningCatalog:null,photoRefreshBusy:false,FILTER_KEYS,number:new Intl.NumberFormat('ru-RU'),
+ $:id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,disabled:true,value:'',textContent:'',classList:{add(){},toggle(){}},prepend(){}});return nodes.get(id);},
+ fetch:async u=>Response.json(u.includes('data.json')?data:u.includes('sets')?{sets:[]}:u.includes('campaign')?{}:{items:{}}),
+ validateData:v=>v,validateSets:v=>v,validateCampaign:v=>v,campaignDay:()=>'',withCampaign:p=>p,showcase:d=>({items:d.items}),promotionInfo:()=>({tags:[]}),prepareItems,attachSets:i=>i,applyAttributeOverrides:p=>p,photoPair:()=>'',hasProductPhoto:()=>false,
+ loadApprovedPhotos:opts=>{if(!opts?.live)return Promise.resolve(new Map());calls.push('photos');return new Promise(r=>releases.photos=r);},
+ loadConfirmedSets:()=>{calls.push('sets');return new Promise(r=>releases.sets=r);},loadLivePromotions:()=>{calls.push('labels');return new Promise((r,j)=>releases.labels=j);},loadAttributeOverrides:()=>{calls.push('traits');return new Promise(r=>releases.traits=r);},
+ setTimeout:fn=>timers.push(fn),sortedDomain:()=>[],updateFreshness:()=>{},render:()=>{renders++;c.filtered=c.items;c.shown=48;},appendCards:()=>{c.shown+=48;},requestAnimationFrame:fn=>fn(),window:{scrollY:77,scrollTo(){}},location:{protocol:'https:'},el:()=>({})};
+vm.createContext(c);vm.runInContext(load+'\n'+live,c);await c.load();assert.equal(renders,1);assert.equal(c.items.length,data.items.length);assert.equal(calls.length,0,'Slow live enrichments never block complete published cards');
+timers[0]();await Promise.resolve();assert.deepEqual(calls,['sets','labels','traits','photos'],'Live enrichments start together');releases.labels(Error('labels unavailable'));releases.sets({sets:[]});releases.traits(new Map());releases.photos(new Map());for(let n=0;n<10;n++)await Promise.resolve();assert.equal(c.items.length,data.items.length,'Supplement failure retains complete inventory');assert.ok(renders>=2);
+console.log('Catalog speed: all facet counts identical; complete cards before optional requests; parallel enrichments and failed-label preservation passed');

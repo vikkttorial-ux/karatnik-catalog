@@ -142,3 +142,9 @@ export function formatUnitDetails(entry) {
 
 
 
+
+
+/** Unselected facets share the same result; only active exclusions need another pass. */
+export function allFacetCounts(items,state,base=filterItems(items,state)){
+ return Object.fromEntries(FILTER_KEYS.map(key=>{const effective=key==='tip'?{...state,size:''}:state;const candidates=!state[key]&&!(key==='tip'&&state.size)?base:items.filter(item=>matches(item,effective,key));const result=new Map();for(const item of candidates)for(const value of new Set(valuesFor(item,key)))result.set(value,(result.get(value)||0)+1);return[key,result];}));
+}

@@ -1,8 +1,8 @@
 const cacheName='karatnik-showcase-data-v1';
 const dataURL=new URL('./catalog.json',document.baseURI).href;
 let registration:ServiceWorkerRegistration|null=null;
-let latest:any=null;
-export function cachePhotos(data:any){latest=data;const urls=[...new Set<string>(data.products.flatMap((p:any)=>p.photos))];navigator.serviceWorker?.ready.then(()=>navigator.serviceWorker.controller?.postMessage({type:'save-photos',urls})).catch(()=>{});}
+let latest:any=null;let photoTimer:ReturnType<typeof setTimeout>|null=null;
+export function cachePhotos(data:any){latest=data;if(photoTimer)clearTimeout(photoTimer);photoTimer=setTimeout(()=>{const urls=[...new Set<string>([...data.products.slice(0,48).map((p:any)=>p.photos[0]).filter(Boolean),...data.products.flatMap((p:any)=>p.photos)])];navigator.serviceWorker?.ready.then(()=>navigator.serviceWorker.controller?.postMessage({type:'save-photos',urls})).catch(()=>{});},8000);}
 export async function startOffline(){
  if(!('serviceWorker' in navigator))return;
  try{registration=await navigator.serviceWorker.register(new URL('./sw.js',document.baseURI),{scope:'./',updateViaCache:'none'});await navigator.serviceWorker.ready;if(latest)cachePhotos(latest);navigator.serviceWorker.addEventListener('controllerchange',()=>{if(latest)cachePhotos(latest);});}catch{}
@@ -16,3 +16,4 @@ export async function loadCatalog(){
  if('caches' in window){try{const stored=await(await caches.open(cacheName)).match(dataURL);if(stored){const data=await stored.json();if(data.schemaVersion===1&&Array.isArray(data.products)&&data.products.length)return{data,offline:true};}}catch{}}
  throw failure instanceof Error?failure:Error('Для первого открытия витрины нужен интернет.');
 }
+

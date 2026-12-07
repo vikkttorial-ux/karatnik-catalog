@@ -10,12 +10,13 @@ export function filterShowcase(products,filters={}){
  const values=[];
  for(const p of products){
   if(category&&p.type!==category||metal&&p.attributes.Металл!==metal||withPhoto&&!p.photos.length)continue;
-  const base=[p.title,p.article,p.brand,...Object.values(p.attributes)].join(' ').toLocaleLowerCase('ru');
+  const base=words.length?[p.title,p.article,p.brand,...Object.values(p.attributes)].join(' ').toLocaleLowerCase('ru'):'';
   const variants=p.variants.filter(v=>{
    if(size&&v.size!==size||store&&v.store!==store||discount&&String(v.discount)!==String(discount)||limit!==null&&(v.price===null||v.price>limit))return false;
    if(offer&&String(v.gramRate)!==String(offer))return false;
    if((minGrams!==null||maxGrams!==null)&&(typeof v.grams!=='number'||!Number.isFinite(v.grams)||v.grams<=0||minGrams!==null&&v.grams<minGrams||maxGrams!==null&&v.grams>maxGrams))return false;
    if(CUSTOMER_FILTER_FIELDS.some(({key})=>filters[key]&&!facetValues(p,v,key).includes(filters[key])))return false;
+   if(!words.length)return true;
    const text=normalize([base,...facetValues(p,v,'stones'),v.copy?.title,v.copy?.description,...(v.copy?.searchTags||[])].filter(Boolean).join(' '));
    return words.every(word=>text.includes(word));
   });

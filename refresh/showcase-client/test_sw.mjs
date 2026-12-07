@@ -6,7 +6,7 @@ class Cache{constructor(){this.items=new Map();}async put(k,v){this.items.set(ke
 const caches={async open(name){if(!stores.has(name))stores.set(name,new Cache());return stores.get(name);},async keys(){return [...stores.keys()];},async delete(name){return stores.delete(name);}};
 await caches.open('staff-auth-not-ours');await caches.open('karatnik-showcase-shell-obsolete');
 const self={location:{origin},addEventListener:(name,fn)=>events[name]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{},matchAll:async()=>[{postMessage:m=>messages.push(m)}]}};
-vm.runInNewContext(fs.readFileSync(new URL('./dist/sw.js',import.meta.url),'utf8'),{self,caches,fetch:fetcher,Response,Request,Headers,URL,AbortSignal,console});
+vm.runInNewContext(fs.readFileSync(new URL('./dist/sw.js',import.meta.url),'utf8'),{self,caches,fetch:fetcher,Response,Request,Headers,URL,AbortSignal,console,setTimeout:fn=>{fn();}});
 async function lifecycle(name){let work;events[name]({waitUntil:p=>work=p});await work;}
 async function request(path,{navigate=false,auth=false}={}){let response;events.fetch({request:{url:new URL(path,origin).href,method:'GET',mode:navigate?'navigate':'cors',headers:new Headers(auth?{Authorization:'Bearer private'}:{})},respondWith:p=>response=p,waitUntil:()=>{}});return response?await response:null;}
 await lifecycle('install');await lifecycle('activate');assert.ok(stores.has('staff-auth-not-ours'));assert.ok(!stores.has('karatnik-showcase-shell-obsolete'));
@@ -17,3 +17,4 @@ online=false;const before=network;assert.equal(await(await request(image)).text(
 assert.equal(await request('/api/me'),null);assert.equal(await request(base+'catalog.json',{auth:true}),null,'authenticated requests are never handled or cached');
 online=true;version=3;assert.equal((await(await request(base+'catalog.json?t=online')).json()).products[0].version,3);
 console.log('Offline shell, deep links, all photo caching, automatic fresh data, invalid update preservation, namespace isolation and no auth caching passed');
+

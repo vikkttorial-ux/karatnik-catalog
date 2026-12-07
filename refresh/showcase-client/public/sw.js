@@ -13,14 +13,16 @@ self.addEventListener('fetch',event=>{
  if(event.request.mode==='navigate'){event.respondWith((async()=>{const stored=await(await caches.open(SHELL_CACHE)).match(SHELL_HTML);if(stored)return stored;try{return await fetch(event.request);}catch{return new Response('Первое открытие требует интернета',{status:503});}})());return;}
  if(SHELL.some(path=>new URL(path,self.location.origin).pathname===u.pathname)){event.respondWith((async()=>{const cache=await caches.open(SHELL_CACHE),stored=await cache.match(u.pathname);return stored||fetch(event.request);})());}
 });
-let nextURLs=null,running=null;
+let nextURLs=null,running=null,requestedSignature='';
 async function broadcast(value){for(const client of await self.clients.matchAll())client.postMessage({type:'offline-status',...value});}
 function savePhotos(values){
+ const signature=JSON.stringify(values);if(running&&requestedSignature===signature)return running;requestedSignature=signature;
  nextURLs=[...new Set(values)].filter(value=>{try{const u=new URL(value,self.location.origin);return u.origin===self.location.origin&&/^\/karatnik-catalog\/showcase\/media\/[a-f0-9]{32}\.webp$/.test(u.pathname)&&!u.search&&!u.hash;}catch{return false;}}).slice(0,10000);
  if(running)return running;
  running=(async()=>{while(nextURLs){const target=nextURLs;nextURLs=null;const cache=await caches.open(IMAGE_CACHE),wanted=new Set(target.map(p=>new URL(p,self.location.origin).href));for(const old of await cache.keys())if(!wanted.has(old.url))await cache.delete(old);
    let index=0,done=0,failed=0,storageError=false;const report=()=>broadcast({done,total:target.length,failed,storageError,complete:done===target.length&&!failed&&!storageError});await report();
-   await Promise.all(Array.from({length:3},async()=>{for(;;){if(storageError||index>=target.length)return;const url=target[index++];try{if(!await cache.match(url)){const response=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error();await cache.put(url,response);}done++;}catch(e){failed++;if(e?.name==='QuotaExceededError')storageError=true;}if((done+failed)%15===0)await report();}}));await report();
+   await Promise.all(Array.from({length:1},async()=>{for(;;){if(storageError||index>=target.length)return;const url=target[index++];try{if(!await cache.match(url)){const response=await fetch(url,{signal:AbortSignal.timeout(20000),priority:'low'});if(!response.ok)throw Error();await cache.put(url,response);}done++;}catch(e){failed++;if(e?.name==='QuotaExceededError')storageError=true;}if((done+failed)%15===0)await report();await new Promise(resolve=>setTimeout(resolve,80));}}));await report();
   }})().finally(()=>running=null);return running;
 }
 self.addEventListener('message',event=>{if(event.data?.type==='save-photos'&&Array.isArray(event.data.urls))event.waitUntil(savePhotos(event.data.urls));});
+

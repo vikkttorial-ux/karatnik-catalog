@@ -34,3 +34,6 @@ assert.equal(visible.length,items.length);
 assert.equal(new Set(data.items.map(setKey)).size,data.items.length);
 for(const p of data.items)retailOffer(p,blankState());
 console.log(`Catalog browser data pipeline passed: ${data.items.length} models / ${data.items.reduce((sum,p)=>sum+p.units,0)} pieces; all cards retained.`);
+
+
+await import('./test-catalog-speed.mjs');
