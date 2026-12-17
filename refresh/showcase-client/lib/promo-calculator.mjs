@@ -8,10 +8,10 @@ export const PROMO_MODES = Object.freeze({
   gold:{label:'Прочие украшения из золота · 12 000 ₽/г',rate:12000,exchange:6000},
   ownDiamond:{label:'Бриллианты «Каратник» · −50%',percent:50,exchange:null},
   otherDiamond:{label:'Бриллианты других брендов · −30%',percent:30,exchange:6500},
-  wedding:{label:'Два обручальных кольца · −50% на пару',percent:50,pair:true,exchange:null},
+  wedding:{label:'Два обручальных кольца · −50% на пару',pair:true,exchange:null},
   silver:{label:'Украшения из серебра · −20%',percent:20,exchange:null},
 });
-export const SCRAP_RATE=4500, EXTRA_METAL_RATE=7000, ALTERNATIVE_RATE=9000, ALTERNATIVE_PERCENT=10;
+export const SCRAP_RATE=4500, EXTRA_METAL_RATE=7000;
 export const promoTermsActive=(now=new Date())=>gramActive(now)&&new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(now)>='2026-12-17';
 
 function numberInput(value,max,decimals){
@@ -43,14 +43,13 @@ export function modeForVariant(product,variant,now=new Date()){
   return null; // Never infer wedding-pair pricing from an individual card.
 }
 
-export function calculatePromo({mode,itemWeight,fullPrice,secondFullPrice,displayedPrice,oldGoldWeight}={}){
+export function calculatePromo({mode,itemWeight,fullPrice,displayedPrice,oldGoldWeight}={}){
   const p=Object.hasOwn(PROMO_MODES,mode)?PROMO_MODES[mode]:null;
   if(!p)return null;
-  const amount=price(fullPrice),second=price(secondFullPrice),grams=weight(itemWeight);
-  const base=p.pair?(amount>0&&second>0?money(amount+second):null):amount;
+  const amount=price(fullPrice),grams=weight(itemWeight);
   const displayed=price(displayedPrice);
   // Variant price already includes the current promotion; don't discount twice.
-  const itemPrice=displayedPrice!==undefined?(displayed>0?displayed:null):p.rate?(grams>0?subtotal(grams,p.rate):null):percentAmount(base,p.percent);
+  const itemPrice=p.pair?null:displayedPrice!==undefined?(displayed>0?displayed:null):p.rate?(grams>0?subtotal(grams,p.rate):null):percentAmount(amount,p.percent);
   const accepted=weight(oldGoldWeight);
   const validOld=oldGoldWeight===undefined||oldGoldWeight===null||String(oldGoldWeight).trim()===''||accepted!==null;
   const makeExchange=(rate,startingPrice)=>{
@@ -58,5 +57,5 @@ export function calculatePromo({mode,itemWeight,fullPrice,secondFullPrice,displa
     const credit=subtotal(rate,accepted),excess=credit>startingPrice;
     return {rate,startingPrice,credit,excess,payable:excess?null:money(startingPrice-credit)};
   };
-  return {itemPrice,validOld,regular:makeExchange(p.exchange,itemPrice),alternative:p.exchange?makeExchange(ALTERNATIVE_RATE,percentAmount(base,ALTERNATIVE_PERCENT)):null,scrap:p.scrapOnly&&accepted>0?subtotal(accepted,SCRAP_RATE):null};
+  return {itemPrice,validOld,regular:makeExchange(p.exchange,itemPrice),scrap:p.scrapOnly&&accepted>0?subtotal(accepted,SCRAP_RATE):null};
 }

@@ -5,22 +5,23 @@ assert(!promoTermsActive(new Date('2026-12-16T20:59:59Z')));
 assert(promoTermsActive(now));
 const calc=(mode,params={})=>calculatePromo({mode,...params});
 const chain=calc('selectedChain',{itemWeight:'2,19',oldGoldWeight:'4'});
-assert.equal(chain.itemPrice,18396);assert.equal(chain.scrap,18000);assert.equal(chain.regular,null);assert.equal(chain.alternative,null);
+assert.equal(chain.itemPrice,18396);assert.equal(chain.scrap,18000);assert.equal(chain.regular,null);
 const ownChain=calc('ownChain',{itemWeight:2.5,oldGoldWeight:2});
 assert.equal(ownChain.itemPrice,29750);assert.equal(ownChain.regular.payable,17750);
-assert.equal(ownChain.alternative,null); // Can't calculate −10% without the undiscounted price.
+assert.equal('alternative' in calc('ownChain',{itemWeight:2.5,fullPrice:46000,oldGoldWeight:2}),false); // No per-item eligibility for ₽9,000/g.
 assert.equal(calc('rhombus',{itemWeight:2,oldGoldWeight:4}).regular,null);
 const gold=calc('gold',{itemWeight:'3',oldGoldWeight:'1,5'});
 assert.equal(gold.itemPrice,36000);assert.equal(gold.regular.rate,6000);assert.equal(gold.regular.payable,27000);
 const diamond=calc('otherDiamond',{fullPrice:'46 368',oldGoldWeight:'4'});
-assert.equal(diamond.itemPrice,32457.6);assert.equal(diamond.regular.payable,6457.6);assert.equal(diamond.alternative.payable,5731.2);
+assert.equal(diamond.itemPrice,32457.6);assert.equal(diamond.regular.payable,6457.6);assert.equal('alternative' in diamond,false);
 assert.equal(calc('ownDiamond',{fullPrice:46000,oldGoldWeight:4}).regular,null);
 assert.equal(calc('otherDiamond',{fullPrice:10000,oldGoldWeight:4}).regular.payable,null);
 assert.equal(calc('gold',{itemWeight:3,oldGoldWeight:'-4'}).validOld,false);
 assert.equal(calc('gold',{itemWeight:3,oldGoldWeight:'2ee5'}).validOld,false);
 assert.equal(calc('wedding',{fullPrice:20000}).itemPrice,null);
-assert.equal(calc('wedding',{fullPrice:20000,secondFullPrice:30000}).itemPrice,25000);
+assert.equal(calc('wedding',{fullPrice:20000,secondFullPrice:30000}).itemPrice,null);
 assert.equal(calc('otherDiamond',{displayedPrice:32457.6,fullPrice:46368,oldGoldWeight:4}).itemPrice,32457.6);
+assert.equal(calc('wedding',{displayedPrice:25000}).itemPrice,null);
 const foreign={brand:'Соколов',attributes:{Вставки:'Выращенный бриллиант'}};
 assert.equal(modeForVariant(foreign,{price:32457.6,discount:30},now),'otherDiamond');
 assert.equal(modeForVariant({...foreign,brand:'Каратник'},{price:20000,discount:50},now),'ownDiamond');
