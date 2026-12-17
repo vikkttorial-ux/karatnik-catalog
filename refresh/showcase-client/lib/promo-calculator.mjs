@@ -2,11 +2,11 @@ import {gramActive,hasDiamonds,percentAmount} from './gram-sale-core.mjs';
 
 // Customer-visible catalog terms. Estimates never change the try-on basket price.
 export const PROMO_MODES = Object.freeze({
-  selectedChain:{label:'Выбранные цепи · 8 400 ₽/г',rate:8400,exchange:null,scrapOnly:true},
-  rhombus:{label:'Отдельная подборка «Двойной ромб» · 9 400 ₽/г',rate:9400,exchange:null},
+  selectedChain:{label:'Выбранные цепи · 8 400 ₽/г',rate:8400,exchange:4500,showScrap:true},
+  rhombus:{label:'Отдельная подборка «Двойной ромб» · 9 400 ₽/г',rate:9400,exchange:4500},
   ownChain:{label:'Наши цепи и браслеты · 11 900 ₽/г',rate:11900,exchange:6000},
   gold:{label:'Прочие украшения из золота · 12 000 ₽/г',rate:12000,exchange:6000},
-  ownDiamond:{label:'Бриллианты «Каратник» · −50%',percent:50,exchange:null},
+  ownDiamond:{label:'Бриллианты «Каратник» · −50%',percent:50,exchange:6500},
   otherDiamond:{label:'Бриллианты других брендов · −30%',percent:30,exchange:6500},
   wedding:{label:'Два обручальных кольца · −50% на пару',pair:true,exchange:null},
   exchangeOnly:{label:'Обмен · 9 000 ₽/г и −10%',alternativeOnly:true,exchange:null},
@@ -62,5 +62,5 @@ export function calculatePromo({mode,itemWeight,fullPrice,displayedPrice,oldGold
   const alternative=p.pair?null:makeExchange(ALTERNATIVE_RATE,percentAmount(amount,ALTERNATIVE_PERCENT));
   const comparable=regular&&alternative&&!regular.excess&&!alternative.excess;
   const betterExchange=comparable?(regular.payable===alternative.payable?'same':regular.payable<alternative.payable?'regular':'alternative'):null;
-  return {itemPrice,validOld,regular,alternative,betterExchange,scrap:p.scrapOnly&&accepted>0?subtotal(accepted,SCRAP_RATE):null};
+  return {itemPrice,validOld,regular,alternative,betterExchange,scrap:p.showScrap&&accepted>0?subtotal(accepted,SCRAP_RATE):null};
 }
