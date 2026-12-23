@@ -25,7 +25,15 @@ def preserve_photo_names(site,previous):
   value=item.get('photo','')
   if not value.startswith('photos/'):continue
   target=site/unquote(value)
-  if target.parent.resolve()!=photos:raise RuntimeError('Небезопасный путь фотографии.')
+  if target.parent.resolve()!=photos:
+   # Older catalogs sometimes stored an already-escaped literal basename.
+   # Accept only an existing direct child and canonicalize its URL; never
+   # reinterpret an arbitrary path or copy a file outside the photo folder.
+   legacy=photos/value[len('photos/'):]
+   if '/' in value[len('photos/'):] or chr(92) in value[len('photos/'):] or not legacy.is_file() or legacy.resolve().parent!=photos:
+    raise RuntimeError('Небезопасный путь фотографии.')
+   item['photo']='photos/'+quote(legacy.name,safe='')
+   target=legacy
   if target.is_file():continue
   matches=[p for p in photos.iterdir() if p.is_file() and p.name.casefold()==target.name.casefold()]
   if len(matches)==1:shutil.copy2(matches[0],target);count+=1
@@ -163,5 +171,3 @@ if __name__=='__main__':
   else:build(args.fixtures)
  except Exception as exc:
   print('ОБНОВЛЕНИЕ ОСТАНОВЛЕНО: '+(str(exc) if isinstance(exc,RuntimeError) else type(exc).__name__));sys.exit(1)
-
-
