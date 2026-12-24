@@ -1,7 +1,7 @@
 const BASE='/karatnik-catalog/showcase/';
-const SHELL_CACHE='karatnik-showcase-shell-cb1d132cdd33d775',DATA_CACHE='karatnik-showcase-data-v1',IMAGE_CACHE='karatnik-showcase-images-v1';
-const SHELL=["/karatnik-catalog/showcase/assets/index-AqPyA1Uc.css","/karatnik-catalog/showcase/assets/index-CsEvzvTu.js","/karatnik-catalog/showcase/icons/showcase-brown-180.png","/karatnik-catalog/showcase/icons/showcase-brown-192.png","/karatnik-catalog/showcase/icons/showcase-brown-32.png","/karatnik-catalog/showcase/icons/showcase-brown-512.png","/karatnik-catalog/showcase/icons/showcase-brown.svg","/karatnik-catalog/showcase/index.html","/karatnik-catalog/showcase/karatnik-mark.svg","/karatnik-catalog/showcase/manifest.webmanifest","/karatnik-catalog/showcase/offline-shell-cb1d132cdd33d775.html"];
-const SHELL_HTML='/karatnik-catalog/showcase/offline-shell-cb1d132cdd33d775.html';
+const SHELL_CACHE='karatnik-showcase-shell-aab754cc8b8cc533',DATA_CACHE='karatnik-showcase-data-v1',IMAGE_CACHE='karatnik-showcase-images-v1';
+const SHELL=["/karatnik-catalog/showcase/assets/index-AqPyA1Uc.css","/karatnik-catalog/showcase/assets/index-C1MrNYRU.js","/karatnik-catalog/showcase/icons/showcase-brown-180.png","/karatnik-catalog/showcase/icons/showcase-brown-192.png","/karatnik-catalog/showcase/icons/showcase-brown-32.png","/karatnik-catalog/showcase/icons/showcase-brown-512.png","/karatnik-catalog/showcase/icons/showcase-brown.svg","/karatnik-catalog/showcase/index.html","/karatnik-catalog/showcase/karatnik-mark.svg","/karatnik-catalog/showcase/manifest.webmanifest","/karatnik-catalog/showcase/offline-shell-aab754cc8b8cc533.html"];
+const SHELL_HTML='/karatnik-catalog/showcase/offline-shell-aab754cc8b8cc533.html';
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(SHELL_CACHE);await cache.addAll(SHELL.map(url=>new Request(new URL(url,self.location.origin),{cache:'reload'})));await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  const previous=(await caches.keys()).filter(name=>name.startsWith('karatnik-showcase-shell-')&&name!==SHELL_CACHE);

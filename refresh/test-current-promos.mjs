@@ -44,3 +44,9 @@ assert(customerPage.includes("(filters.category==='Цепь'||filters.offer)&&<C
 assert(!customerPage.includes("(showHero||filters.category==='Цепь'||filters.offer)"));
 const staffPage=readFileSync(new URL('./catalog-assets/app.mjs',import.meta.url),'utf8');assert(!staffPage.includes('filtered.sort((a,b)=>gramPriority'));
 console.log('PASS new arrivals first across all categories, chain promotion still selectable');
+
+const mixed=[card('bracelet1','Браслет',['Новинка']),card('bracelet2','Браслет',['Новинка']),card('ring1','Кольцо',['Новинка']),card('earring1','Серьги',['Новинка']),card('chain1','Цепь',['Новинка'])];
+assert.deepEqual(filterShowcase(mixed).map(p=>p.id),['ring1','earring1','bracelet1','chain1','bracelet2']);
+import {defaultPromotionOrder} from './catalog-assets/promotion-core.mjs';
+assert.deepEqual(defaultPromotionOrder(mixed.map(p=>({art:p.id,tip:p.type,promotions:{tags:p.tags},stocks:{Гостинка:1}}))).map(p=>p.art),['ring1','earring1','bracelet1','chain1','bracelet2']);
+console.log('PASS category variety inside identical new-arrival rank for both apps');

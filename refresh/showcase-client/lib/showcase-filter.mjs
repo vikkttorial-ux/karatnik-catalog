@@ -1,5 +1,7 @@
 import {CUSTOMER_FILTER_FIELDS,facetValues} from './showcase-facets.mjs';
 export function minimumPrice(product){const values=product.variants.map(v=>v.price).filter(v=>typeof v==='number'&&Number.isFinite(v));return values.length?Math.min(...values):null;}
+const categoryOrder=['Кольцо','Серьги','Подвеска','Браслет','Цепь','Колье','Брошь','Пирсинг','Сувенир'];
+function mingleNew(items){const queues=new Map();for(const p of items){const k=p.type||'';if(!queues.has(k))queues.set(k,[]);queues.get(k).push(p);}const keys=[...queues.keys()].sort((a,b)=>(categoryOrder.includes(a)?categoryOrder.indexOf(a):99)-(categoryOrder.includes(b)?categoryOrder.indexOf(b):99));const out=[];for(let i=0;out.length<items.length;i++)for(const k of keys)if(i<queues.get(k).length)out.push(queues.get(k)[i]);return out;}
 export function filterShowcase(products,filters={}){
  const {query='',category='',metal='',store='',discount='',size='',budget='',gramMin='',gramMax='',offer='',sort='default',withPhoto=true}=filters;
  const normalize=value=>String(value||'').toLocaleLowerCase('ru').replace(/ё/g,'е');
@@ -22,7 +24,9 @@ export function filterShowcase(products,filters={}){
   });
   if(variants.length)values.push({...p,variants});
  }
- if(sort==='default'){const rank=p=>p.tags?.includes('Последнее поступление')?0:p.tags?.includes('Новинка месяца')?1:p.tags?.includes('Новинка')?2:3;values.sort((a,b)=>Number(!a.variants.some(v=>v.store))-Number(!b.variants.some(v=>v.store))||rank(a)-rank(b));}
+ if(sort==='default'){const rank=p=>p.tags?.includes('Последнее поступление')?0:p.tags?.includes('Новинка месяца')?1:p.tags?.includes('Новинка')?2:3;const stock=p=>Number(!p.variants.some(v=>v.store));values.sort((a,b)=>stock(a)-stock(b)||rank(a)-rank(b));
+  if(!category&&!query&&!offer){const result=[];for(let i=0;i<values.length;){const k=rank(values[i]),s=stock(values[i]);let j=i+1;while(j<values.length&&rank(values[j])===k&&stock(values[j])===s)j++;const group=values.slice(i,j);result.push(...(k<3?mingleNew(group):group));i=j;}return result;}
+ }
  if(sort==='price-up')values.sort((a,b)=>(minimumPrice(a)??Infinity)-(minimumPrice(b)??Infinity));
  if(sort==='price-down')values.sort((a,b)=>(minimumPrice(b)??-1)-(minimumPrice(a)??-1));
  return values;

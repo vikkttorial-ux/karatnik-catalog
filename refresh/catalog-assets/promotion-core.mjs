@@ -17,5 +17,13 @@ export function defaultPromotionOrder(items,state={}) {
   const tags=item.promotions?.tags||[];
   return tags.includes('Последнее поступление')?0:tags.includes('Новинка месяца')?1:tags.includes('Новинка')?2:3;
  };
- return [...items].sort((a,b)=>Number(!hasStock(a))-Number(!hasStock(b))||(prioritizeNew?rank(a)-rank(b):0));
+ const sorted=[...items].sort((a,b)=>Number(!hasStock(a))-Number(!hasStock(b))||(prioritizeNew?rank(a)-rank(b):0));
+ if(!prioritizeNew)return sorted;
+ const types=['Кольцо','Серьги','Подвеска','Браслет','Цепь','Колье','Брошь','Пирсинг','Сувенир'];const out=[];
+ for(let i=0;i<sorted.length;){const r=rank(sorted[i]),s=hasStock(sorted[i]);let j=i+1;while(j<sorted.length&&rank(sorted[j])===r&&hasStock(sorted[j])===s)j++;
+  const group=sorted.slice(i,j);if(r===3){out.push(...group);i=j;continue;}
+  const queues=new Map();for(const item of group){const t=item.tip||'';if(!queues.has(t))queues.set(t,[]);queues.get(t).push(item);}
+  const keys=[...queues.keys()].sort((a,b)=>(types.includes(a)?types.indexOf(a):99)-(types.includes(b)?types.indexOf(b):99));
+  for(let n=0;n<Math.max(...Array.from(queues.values(),q=>q.length));n++)for(const t of keys)if(n<queues.get(t).length)out.push(queues.get(t)[n]);i=j;
+ }return out;
 }
