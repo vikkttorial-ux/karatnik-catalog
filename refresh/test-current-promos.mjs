@@ -24,7 +24,7 @@ const v=currentRetail(old,new Date('2026-12-24T12:00:00Z')).products[0].variants
 const verified={...old,products:[{...old.products[0],variants:[{...old.products[0].variants[0],price:7000,discount:30,gramRate:null,offerEndsOn:null}]}]};
 assert.equal(currentRetail(verified,new Date('2026-12-24T12:00:00Z')).products[0].variants[0].price,7000);
 console.log('PASS 21 December standard pricing; December bonus cap; selected chains; precious/semiprecious stone safeguards; silver; cached client prices');
-import {bonusOffer} from './catalog-assets/gram-sale-core.mjs';
+import {bonusOffer} from './showcase-client/lib/gram-sale-core.mjs';
 for(const [discount,price,expected,points] of [[20,8000,6400,1600],[30,7000,5600,1400],[50,5000,4000,1000]]){const o=bonusOffer({baseAmount:10000,price,discount,assay:'585'},now);assert.equal(o.priceWithBonus,expected);assert.equal(o.bonus,points);assert.equal(o.price,price);}
 assert.equal(bonusOffer({baseAmount:10000,price:8000,discount:20,assay:'925'},now),null);
 assert.equal(bonusOffer({baseAmount:20000,price:8400,discount:20,assay:'585',gramRate:8400},now),null);

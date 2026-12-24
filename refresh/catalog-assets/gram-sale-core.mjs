@@ -7,13 +7,6 @@ export const STANDARD_START='2026-12-21';
 export const currentGold=(now=new Date())=>gramDay(now)>=STANDARD_START;
 export const isGold=(item,entry=null)=>gold.has(String(entry?.assay||entry?.proba||item.proba||'').trim());
 export const bonusLimit=(now=new Date())=>gramDay(now)>='2026-12-21'&&gramDay(now)<='2026-12-31'?20:10;
-// All figures are conditional; never write the bonus-adjusted amount to basket or inventory.
-export function bonusOffer({baseAmount,price,discount,assay,gramRate},now=new Date()){
- if(!currentGold(now)||gramRate||!gold.has(String(assay||'').trim())||![20,30,50].includes(discount)||!Number.isFinite(baseAmount)||!Number.isFinite(price)||baseAmount<=0||price<=0||Math.abs(percentAmount(baseAmount,discount)-price)>.011)return null;
- const cap=bonusLimit(now);if(cap===10&&discount!==20)return null;
- const bonus=Math.floor(Math.round(price*100)*cap/10000);if(bonus<=0)return null;
- return {baseAmount,price,discount,cap,bonus,priceWithBonus:Math.round((price-bonus)*100)/100,endsOn:cap===20?'31.12.2026':null};
-}
 export function currentBanner(now=new Date(),includeBonus=true){const cap=bonusLimit(now);return 'Золото −20% от ПРЦ · '+(includeBonus?(cap===20?'дополнительно до 20% бонусами при скидках −20%, −30% и −50% до 31 декабря, если хватает баллов · ':'при стандартной скидке до 10% бонусами при наличии баллов · '):'')+'украшения с драгоценными и полудрагоценными камнями: Каратник −50%, другие −30% · выбранные цепи 8 400 ₽/г · двойной ромб 9 400 ₽/г · наши цепи и браслеты 11 900 ₽/г · серебро −20%';}
 export function gramDay(now=new Date()){return typeof now==='string'?now:formatter.format(now);}
 export function gramActive(now=new Date(),event=GRAM_EVENT){const day=gramDay(now);return event.enabled===true&&event.selected?.length===6&&new Set(event.selected.map(p=>key(p.art,p.brand))).size===6&&day>=event.starts&&(event.ends===null||day<=event.ends);}

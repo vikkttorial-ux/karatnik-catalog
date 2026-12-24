@@ -220,7 +220,7 @@ function appendSetLinks(host,item){
    if(approved||validPhotoPath(photo)){const img=el('img');img.src=photo;img.alt=[peer.tip,peer.art].filter(Boolean).join(' ');img.width=72;img.height=72;img.loading='lazy';link.append(img);}
    const text=el('div','set-peer-text');text.append(el('strong','',[peer.tip,peer.art].filter(Boolean).join(' ')));
    text.append(el('small','',peer.units?'В наличии · '+Object.keys(peer.stocks).join(', '):'Нет в наличии'));
-   if(peer.units){const offer=retailOffer(peer,{});text.append(el('span','set-peer-amount',offer.amount!==null?`2-я цена от ${rubles(offer.amount)}`:'Цена от — уточняется'));text.append(el('span','set-peer-open','Открыть изделие'));}
+   if(peer.units){const offer=retailOffer(peer,{});text.append(el('span','set-peer-amount',offer.amount!==null?`2-я от ${rubles(offer.amount)}`:'Цена от — уточняется'));text.append(el('span','set-peer-open','Открыть изделие'));}
    link.append(text);block.append(link);
   }
   const all=el('a','set-all','Посмотреть комплект');all.href=setLink(location.href,{id:group.id,client:clientView});block.append(all);host.append(block);
@@ -254,7 +254,7 @@ function card(item) {
     item.cvet?{label:labelFor('cvet',item.cvet)}:null,item.polnpust?{label:item.polnpust}:null,item.kamni?{label:item.kamni==='Не определено'?'Камни не определены':item.kamni}:null];
   for(const tag of tagValues.filter(Boolean)) tags.append(el('span','tag '+(tag.style||''),tag.label));
   const offer=retailOffer(item,state),amount=el('div','retail-offer');
-  if(offer.amount!==null){if(typeof offer.prc==='number'&&Number.isFinite(offer.prc)&&offer.prc>offer.amount){const original=el('del','',`1-я цена: ${rubles(offer.prc)}`);original.title='Первая цена, до скидки';original.setAttribute('aria-label','Первая цена '+rubles(offer.prc));amount.append(original);}amount.append(el('strong','',`2-я цена от ${rubles(offer.amount)}`));if(offer.gramRate)amount.append(el('span','retail-discount',gramLabel(offer.gramRate)));else amount.append(el('span','retail-discount',`−${offer.percent}% от ПРЦ`));if(offer.known<offer.total)amount.append(el('small','',`ПРЦ указана для ${offer.known} из ${offer.total} изделий; остальные уточняйте`));}
+  if(offer.amount!==null){if(typeof offer.prc==='number'&&Number.isFinite(offer.prc)&&offer.prc>offer.amount){const original=el('del','',`1-я: ${rubles(offer.prc)}`);original.title='До скидки';original.setAttribute('aria-label','До скидки '+rubles(offer.prc));amount.append(original);}amount.append(el('strong','',`2-я от ${rubles(offer.amount)}`));if(offer.gramRate)amount.append(el('span','retail-discount',gramLabel(offer.gramRate)));else amount.append(el('span','retail-discount',`−${offer.percent}% от ПРЦ`));if(offer.known<offer.total)amount.append(el('small','',`ПРЦ указана для ${offer.known} из ${offer.total} изделий; остальные уточняйте`));}
   else amount.append(el('strong','',item.units?'Цена от — уточняется':'Ещё не в наличии'));
   heading.append(amount);body.append(heading,tags);selectionEditor.appendButton(body,item);if(!clientView){appendPhotoUploadLink(body,item.art,item.marka);appendAttributeLink(body,item.art,item.marka);}
   const stickers=el('div','photo-stickers');if(offer.gramRate&&offer.gramRate!==12000)stickers.append(el('span','photo-sticker',gramLabel(offer.gramRate)));
