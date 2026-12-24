@@ -1,5 +1,5 @@
 import {selectionContains} from './selection-core.mjs?v=sale1127';
-import {matchesRetail} from './retail-core.mjs?v=diamond1205';
+import {matchesRetail} from './retail-core.mjs?v=rules1224b';
 import {setKey} from './set-core.mjs?v=sets1120';
 // Чистые функции поиска и фильтров: используются страницей и проверками.
 export const FILTER_KEYS = ['selection','tip','size','char2','char3','thickness','lock','marka','proba','cvet','polnpust','kamni','stock','photo','inspired_by','pendant_kind','religion','motif','saint','stone_types','occasions'];

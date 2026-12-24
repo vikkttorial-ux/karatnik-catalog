@@ -1,6 +1,6 @@
 import {setKey} from './set-core.mjs?v=sets1120';
 import {SELECTION_LIMIT,encodeSelection,decodeSelection,selectedClientUrl} from './selection-core.mjs?v=picks1124';
-import {retailOffer,rubles} from './retail-core.mjs?v=campaign1130';
+import {retailOffer,rubles} from './retail-core.mjs?v=rules1224b';
 export function createSelectionEditor({client,getItems,getFiltered,send}){
  if(client)return {appendButton(){},refresh(){}};
  const storageKey='karatnik-client-draft-v1';let draft=[];

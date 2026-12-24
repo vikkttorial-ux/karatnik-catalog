@@ -63,6 +63,7 @@ jobs:
           PY
       - name: Подготовить автономную витрину покупателей
         run: |
+          node refresh/test-current-promos.mjs
           node refresh/test-offline-projection.mjs
           node refresh/showcase-client/test_sw.mjs
           node refresh/export-customer-data.mjs site refresh-cache/showcase-source.json

@@ -3,14 +3,14 @@ async function loadConfirmedSets(){const r=await fetch('https://karatnik-product
 import {loadLivePromotions} from './live-labels-client.mjs?v=sync1128';
 import {restoreCatalogLocation,rememberCatalogReturn,editorUrl} from './navigation-context.mjs?v=nav1125';
 const returningCatalog=restoreCatalogLocation();
-import {createSelectionEditor} from './selection-ui.mjs?v=sale1127';
+import {createSelectionEditor} from './selection-ui.mjs?v=rules1224b';
 import {decodeSelection,selectionContains} from './selection-core.mjs?v=sale1127';
 import {validateSets,attachSets,relatedSets,setLink,setKey} from './set-core.mjs?v=inline1129';
 import {clientSelectionUrl} from './share-core.mjs?v=sale1127';
-import {gramRate,gramLabel,gramPriority,retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay,diamondPercent} from './retail-core.mjs?v=diamond1205';
+import {gramRate,gramLabel,gramPriority,retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay,diamondPercent} from './retail-core.mjs?v=rules1224b';
 import {mountPhotoGallery} from './photo-gallery.mjs?v=framing1129';
 import {loadAttributeOverrides,applyAttributeOverrides,appendAttributeLink} from './attribute-client.mjs?v=traits1129';
-import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,allFacetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=speed1207';
+import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,allFacetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=rules1224b';
 
 import {SELECTIONS,showcase,promotionInfo,defaultPromotionOrder} from './promotion-core.mjs?v=stock1123';
 import {campaignDay,validateCampaign,withCampaign} from './campaign-core.mjs?v=1111-2026';
@@ -131,7 +131,7 @@ function render() {
   $('discount-filter').value=state.discount||'';
   const sale50Available=items.some(item=>retailOffer(item,{discount:'50'}).eligible>0);
   $('sale50-picks').hidden=!sale50Available;
-  if(items.some(item=>diamondPercent(item)===50))$('sale50-picks').textContent='Бриллианты −50%';
+  if(items.some(item=>diamondPercent(item)===50))$('sale50-picks').textContent='Украшения с камнями −50%';
   $('sale50-picks').setAttribute('aria-pressed',String(state.discount==='50'));
   $('sale50-picks').classList.toggle('is-active',state.discount==='50');
   for(const key of ['rubMin','rubMax'])if(document.activeElement!==$(key))$(key).value=state[key]||'';
@@ -220,7 +220,7 @@ function appendSetLinks(host,item){
    if(approved||validPhotoPath(photo)){const img=el('img');img.src=photo;img.alt=[peer.tip,peer.art].filter(Boolean).join(' ');img.width=72;img.height=72;img.loading='lazy';link.append(img);}
    const text=el('div','set-peer-text');text.append(el('strong','',[peer.tip,peer.art].filter(Boolean).join(' ')));
    text.append(el('small','',peer.units?'В наличии · '+Object.keys(peer.stocks).join(', '):'Нет в наличии'));
-   if(peer.units){const offer=retailOffer(peer,{});text.append(el('span','set-peer-amount',offer.amount!==null?`Цена от ${rubles(offer.amount)}`:'Цена от — уточняется'));text.append(el('span','set-peer-open','Открыть изделие'));}
+   if(peer.units){const offer=retailOffer(peer,{});text.append(el('span','set-peer-amount',offer.amount!==null?`2-я цена от ${rubles(offer.amount)}`:'Цена от — уточняется'));text.append(el('span','set-peer-open','Открыть изделие'));}
    link.append(text);block.append(link);
   }
   const all=el('a','set-all','Посмотреть комплект');all.href=setLink(location.href,{id:group.id,client:clientView});block.append(all);host.append(block);
@@ -254,7 +254,7 @@ function card(item) {
     item.cvet?{label:labelFor('cvet',item.cvet)}:null,item.polnpust?{label:item.polnpust}:null,item.kamni?{label:item.kamni==='Не определено'?'Камни не определены':item.kamni}:null];
   for(const tag of tagValues.filter(Boolean)) tags.append(el('span','tag '+(tag.style||''),tag.label));
   const offer=retailOffer(item,state),amount=el('div','retail-offer');
-  if(offer.amount!==null){if(typeof offer.prc==='number'&&Number.isFinite(offer.prc)&&offer.prc>offer.amount){const original=el('del','',rubles(offer.prc));original.title='До скидки';original.setAttribute('aria-label','До скидки '+rubles(offer.prc));amount.append(original);}amount.append(el('strong','',`Цена от ${rubles(offer.amount)}`));if(offer.gramRate)amount.append(el('span','retail-discount',gramLabel(offer.gramRate)+' · до 6 декабря'));else amount.append(el('span','retail-discount',`−${offer.percent}% от ПРЦ`));if(offer.known<offer.total)amount.append(el('small','',`ПРЦ указана для ${offer.known} из ${offer.total} изделий; остальные уточняйте`));}
+  if(offer.amount!==null){if(typeof offer.prc==='number'&&Number.isFinite(offer.prc)&&offer.prc>offer.amount){const original=el('del','',`1-я цена: ${rubles(offer.prc)}`);original.title='Первая цена, до скидки';original.setAttribute('aria-label','Первая цена '+rubles(offer.prc));amount.append(original);}amount.append(el('strong','',`2-я цена от ${rubles(offer.amount)}`));if(offer.gramRate)amount.append(el('span','retail-discount',gramLabel(offer.gramRate)));else amount.append(el('span','retail-discount',`−${offer.percent}% от ПРЦ`));if(offer.known<offer.total)amount.append(el('small','',`ПРЦ указана для ${offer.known} из ${offer.total} изделий; остальные уточняйте`));}
   else amount.append(el('strong','',item.units?'Цена от — уточняется':'Ещё не в наличии'));
   heading.append(amount);body.append(heading,tags);selectionEditor.appendButton(body,item);if(!clientView){appendPhotoUploadLink(body,item.art,item.marka);appendAttributeLink(body,item.art,item.marka);}
   const stickers=el('div','photo-stickers');if(offer.gramRate&&offer.gramRate!==12000)stickers.append(el('span','photo-sticker',gramLabel(offer.gramRate)));
@@ -264,7 +264,7 @@ function card(item) {
   const colors={'11.11':'campaign1111','Хит':'hit','Хит месяца':'hit','Новинка':'new','Новинка месяца':'new','Последнее поступление':'new','Вернулись в наличие':'returned','Пополнили размеры':'sizes','Скоро в продаже':'coming'};
   for(const label of item.promotions?.tags||[])stickers.append(el('span','photo-sticker '+(colors[label]||''),titles[label]||label));
   visual.append(stickers);
-  if(diamondPercent(item)!==null)body.append(el('p','campaign-detail',`Бриллианты, включая синтетические: −${diamondPercent(item)}% от полной ПРЦ · 5–6 декабря включительно. Скидки не суммируются.`));
+  if(diamondPercent(item)!==null)body.append(el('p','campaign-detail',`Украшения с драгоценными и полудрагоценными камнями: −${diamondPercent(item)}% от полной ПРЦ. Скидки не суммируются.`));
   else if(offer.discounts?.includes(50))body.append(el('p','campaign-detail','Избранные изделия −50% от полной ПРЦ · 27–29 ноября включительно. Скидки не суммируются. Точный процент указан у каждого изделия.'));
   if(item.campaign){const end=item.campaign.ends_on.split('-').reverse().join('.');body.append(el('p','campaign-detail',`Скидка от ПРЦ: ${item.campaign.discount_percent}%. По ${end} включительно. Обычные 20% не суммируются.`));}
   if(item.promotions?.expected_date)body.append(el('p','insertion','Ожидается: '+item.promotions.expected_date));

@@ -1,4 +1,4 @@
-import {gramActive,gramRate,gramAmount,gramLabel,gramPriority,diamondPercent} from './gram-sale-core.mjs?v=diamond1205';
+import {gramActive,gramRate,gramAmount,gramLabel,gramPriority,diamondPercent,currentGold,currentBanner} from './gram-sale-core.mjs?v=rules1224b';
 export {gramRate,gramLabel,gramPriority,diamondPercent};
 import {isSelectedSaleUnit,selectedSaleActive} from './selected-sale-core.mjs';
 export const GOLD_EVENT={starts:'2026-11-20',ends:'2026-11-30',percent:40};
@@ -13,10 +13,10 @@ export function retailDay(now=new Date()){
 export function retailPercent(item,now=new Date(),entry=null){
  const diamond=diamondPercent(item,entry,now);if(diamond!==null)return diamond;
  if(gramRate(item,entry,now)!==null)return null;
- const assay=String(item.proba||'').trim(),day=retailDay(now);
+ const assay=String(entry?.assay||entry?.proba||item.proba||'').trim(),day=retailDay(now);
  if(entry&&isSelectedSaleUnit(item,entry,day))return 50;
  if(['800','830','875','925','960'].includes(assay))return 20;
- if(['375','500','583','585','750','958'].includes(assay))return day>=GOLD_EVENT.starts&&day<=GOLD_EVENT.ends?40:20;
+ if(['375','500','583','585','750','958','999'].includes(assay))return day>=GOLD_EVENT.starts&&day<=GOLD_EVENT.ends?40:20;
  return null;
 }
 export function discountedRubles(entry,item,now=new Date()){
@@ -39,7 +39,7 @@ export function retailOffer(item,state={},now=new Date()){
  return {gramRate:cheapest?gramRate(item,cheapest.entry,now):gramRate(item,null,now),amount:cheapest?.rub??null,prc:cheapest?.entry.prc??null,percent:cheapest?.percent??retailPercent(item,now),known:valid.length,total:units.length,eligible:eligible.length,discounts:[...new Set(eligible.map(e=>e.percent))]};
 }
 export function matchesRetail(item,state,now=new Date()){return !state.discount&&rubBound(state.rubMin)===null&&rubBound(state.rubMax)===null||retailOffer(item,state,now).amount!==null;}
-export function retailBanner(now=new Date()){if(gramActive(now))return 'Специальные предложения · бриллианты Каратник −50%, другие −30% (включая синтетические) · цепи от 8 400 ₽/г · двойной ромб 9 400 ₽/г · наши цепи и браслеты 11 900 ₽/г · прочее золото 12 000 ₽/г · серебро −20%';const day=retailDay(now);const ordinary=day>=GOLD_EVENT.starts&&day<=GOLD_EVENT.ends?'До 30 ноября включительно · золото −40% · серебро −20%':'Золото и серебро −20%';return selectedSaleActive(day)?'Избранные украшения −50% · 27–29 ноября · '+ordinary:ordinary;}
+export function retailBanner(now=new Date()){if(currentGold(now))return currentBanner(now,false);if(gramActive(now))return 'Специальные предложения · бриллианты Каратник −50%, другие −30% (включая синтетические) · цепи от 8 400 ₽/г · двойной ромб 9 400 ₽/г · наши цепи и браслеты 11 900 ₽/г · прочее золото 12 000 ₽/г · серебро −20%';const day=retailDay(now);const ordinary=day>=GOLD_EVENT.starts&&day<=GOLD_EVENT.ends?'До 30 ноября включительно · золото −40% · серебро −20%':'Золото и серебро −20%';return selectedSaleActive(day)?'Избранные украшения −50% · 27–29 ноября · '+ordinary:ordinary;}
 const rubFormatter=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:2});
 export const rubles=value=>rubFormatter.format(value);
 
