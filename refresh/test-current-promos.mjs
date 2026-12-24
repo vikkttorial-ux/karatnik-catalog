@@ -32,3 +32,15 @@ assert.equal(bonusOffer({baseAmount:10000,price:5000,discount:50,assay:'585'},'2
 assert.equal(bonusOffer({baseAmount:10000,price:8000,discount:20,assay:'585'},'2027-01-01').priceWithBonus,7200);
 assert(!currentBanner(now,false).includes('бонусами'));
 console.log('PASS conditional bonus display, non-stacking exclusions and staff banner');
+
+import {filterShowcase} from './showcase-client/lib/showcase-filter.mjs';
+import {readFileSync} from 'node:fs';
+const card=(id,type,tags,rate=null)=>({id,article:id,brand:'Каратник',type,tags,attributes:{Металл:'Золото',Проба:'585'},facets:{},photos:['photo'],variants:[{id,store:'Гостинка',price:10000,gramRate:rate}]});
+const sample=[card('promo-old','Цепь',[],8400),card('old-bracelet','Браслет',[],11900),card('new-ring','Кольцо',['Новинка']),card('latest-earring','Серьги',['Последнее поступление']),card('month-pendant','Подвеска',['Новинка месяца'])];
+assert.deepEqual(filterShowcase(sample).map(p=>p.id),['latest-earring','month-pendant','new-ring','promo-old','old-bracelet']);
+assert.deepEqual(filterShowcase(sample,{offer:'8400'}).map(p=>p.id),['promo-old']);
+const customerPage=readFileSync(new URL('./showcase-client/app/showcase/page.tsx',import.meta.url),'utf8');
+assert(customerPage.includes("(filters.category==='Цепь'||filters.offer)&&<ChainOffers"));
+assert(!customerPage.includes("(showHero||filters.category==='Цепь'||filters.offer)"));
+const staffPage=readFileSync(new URL('./catalog-assets/app.mjs',import.meta.url),'utf8');assert(!staffPage.includes('filtered.sort((a,b)=>gramPriority'));
+console.log('PASS new arrivals first across all categories, chain promotion still selectable');

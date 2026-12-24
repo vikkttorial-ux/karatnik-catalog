@@ -63,7 +63,7 @@ for name in ['app.mjs','retail-core.mjs','gram-sale-core.mjs','catalog-core.mjs'
     shutil.copyfile(Path('refresh/catalog-assets')/name,Path('site')/name)
 
 html=index.read_text(encoding='utf-8')
-html=re.sub(r'src="app\.mjs(?:\?[^"]*)?"','src="app.mjs?v=rules1224c"',html)
+html=re.sub(r'src="app\.mjs(?:\?[^"]*)?"','src="app.mjs?v=rules1224d"',html)
 index.write_text(html,encoding='utf-8')
 
 

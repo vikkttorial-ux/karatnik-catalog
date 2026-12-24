@@ -7,7 +7,7 @@ import {createSelectionEditor} from './selection-ui.mjs?v=rules1224b';
 import {decodeSelection,selectionContains} from './selection-core.mjs?v=sale1127';
 import {validateSets,attachSets,relatedSets,setLink,setKey} from './set-core.mjs?v=inline1129';
 import {clientSelectionUrl} from './share-core.mjs?v=sale1127';
-import {gramRate,gramLabel,gramPriority,retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay,diamondPercent} from './retail-core.mjs?v=rules1224b';
+import {gramRate,gramLabel,retailOffer,discountedRubles,retailPercent,rubles,retailBanner,rubBound,retailDay,diamondPercent} from './retail-core.mjs?v=rules1224b';
 import {mountPhotoGallery} from './photo-gallery.mjs?v=framing1129';
 import {loadAttributeOverrides,applyAttributeOverrides,appendAttributeLink} from './attribute-client.mjs?v=traits1129';
 import {supportsSize,FILTER_KEYS,TYPE_ORDER,COLORS,EMPTY,prepareItems,blankState,parseState,serializeState,filterItems,allFacetCounts,valuesFor,sizeCompare,freshness,validPhotoPath,hasProductPhoto,codeNumber,validateData,formatUnitDetails} from './catalog-core.mjs?v=rules1224b';
@@ -140,7 +140,7 @@ function render() {
   // Запоминаем контейнер до замены элементов для клавиатурной навигации.
   const focusHost=oldFocus?.closest('#mobile-filters,#desktop-filters,#types')?.id;
   const focusKey=oldFocus?.dataset.key,focusValue=oldFocus?.dataset.value;
-  filtered=defaultPromotionOrder(filterItems(items,state),state);if(!state.q)filtered.sort((a,b)=>gramPriority(a)-gramPriority(b));
+  filtered=defaultPromotionOrder(filterItems(items,state),state);
   const counts=allFacetCounts(items,state,filtered);
   const isRing=state.tip==='Кольцо';
   $('ring-kind-filter').hidden=!isRing;
@@ -438,6 +438,17 @@ const backbar=el('div','catalog-backbar'),back=button('','Назад',()=>{const
 function refreshRetailDay(){const day=retailDay();setTimeout(()=>{if(items.length)render();refreshRetailDay();},Math.max(250,Date.parse(day+'T21:00:00Z')-Date.now()+250));}
 refreshRetailDay();
 let visibleRetailDay=retailDay();document.addEventListener('visibilitychange',()=>{const day=retailDay();if(!document.hidden&&items.length&&day!==visibleRetailDay){visibleRetailDay=day;render();}});
+// An installed catalog may resume an old page instead of doing a normal load.
+let checkingPublishedShell=false,refreshingPublishedShell=false;
+async function maybeRefreshPublishedShell(){
+ if(document.hidden||!navigator.onLine||checkingPublishedShell||refreshingPublishedShell||document.querySelector('dialog[open]'))return;
+ const loadedVersion=new URL(import.meta.url).searchParams.get('v');if(!loadedVersion)return;checkingPublishedShell=true;
+ try{const response=await fetch(new URL('./index.html',location.href),{cache:'no-store',signal:AbortSignal.timeout(7000)});if(!response.ok)return;const html=await response.text();const next=html.match(/src="app\.mjs\?v=([a-zA-Z0-9_-]+)"/)?.[1];
+  if(next&&next!==loadedVersion&&!document.hidden&&!document.querySelector('dialog[open]')){refreshingPublishedShell=true;location.reload();}
+ }catch{}finally{checkingPublishedShell=false;}
+}
+window.addEventListener('pageshow',()=>void maybeRefreshPublishedShell());window.addEventListener('online',()=>void maybeRefreshPublishedShell());document.addEventListener('visibilitychange',()=>void maybeRefreshPublishedShell());setInterval(()=>void maybeRefreshPublishedShell(),300000);
+
 
 
 
