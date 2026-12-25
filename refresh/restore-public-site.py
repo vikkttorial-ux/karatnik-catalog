@@ -12,23 +12,19 @@ def get(path, **kwargs):
     r.raise_for_status()
     return r
 
-selected = None
-trusted = {'.github/workflows/publish.yml', '.github/workflows/customer-showcase.yml'}
+from publication_source import latest_full_publication, current_attempt_artifact
+
+# Inventory and PRC belong to a full, successfully deployed staff publication.
+# Customer-only rebuilds must never become an authority for this source snapshot.
+runs_seen = []
 for page in range(1, 6):
-    runs = get('/actions/runs', params={'branch':'main','status':'success','per_page':100,'page':page}).json()['workflow_runs']
-    for run in runs:
-        if run['path'] not in trusted or run['head_branch'] != 'main' or run['event'] not in {'push','schedule','workflow_dispatch','workflow_run'}:
-            continue
-        if run['head_repository']['full_name'] != repo:
-            continue
-        artifacts = get('/actions/runs/'+str(run['id'])+'/artifacts').json()['artifacts']
-        valid = [a for a in artifacts if not a['expired'] and re.fullmatch(r'github-pages-\d+-\d+',a['name'])]
-        if len(valid) == 1:
-            selected = (run, valid[0]); break
-    if selected or not runs: break
-if not selected:
-    raise RuntimeError('No retained verified publication; existing live site is unchanged')
-run, artifact = selected
+    runs = get('/actions/workflows/publish.yml/runs', params={'branch':'main','status':'success','per_page':100,'page':page}).json()['workflow_runs']
+    runs_seen.extend(runs)
+    if len(runs) < 100:
+        break
+run = latest_full_publication(runs_seen, repo)
+artifacts = get('/actions/runs/'+str(run['id'])+'/artifacts').json()['artifacts']
+artifact = current_attempt_artifact(run, artifacts)
 archive = get('/actions/artifacts/'+str(artifact['id'])+'/zip').content
 with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
     if zipped.namelist() != ['artifact.tar']:
